@@ -55,21 +55,12 @@ public class FraudScoringService {
 
         LocalDateTime now = LocalDateTime.now();
         Map<String, Double> features = calculateNumericFeatures(order, now);
-        MlScoringClient.MlScoreResponse result;
-        try {
-            result = mlScoringClient.score(features);
-            if (!result.suspicious()) return;
-            List<String> reasons = safeReasons(result.reasons());
-            saveFlag(order, BigDecimal.valueOf(result.score()), reasons,
-                    result.modelVersion() == null ? "unknown" : result.modelVersion(),
-                    result.scorer() == null || result.scorer().isBlank() ? "ml" : result.scorer());
-        } catch (Exception unavailable) {
-            long timeouts = features.get("timeouts_per_device_15m").longValue();
-            if (timeouts < ruleTimeoutThreshold) return;
-            String reason = "Same device timed out " + timeouts
-                    + " times in 15 minutes. Look at this order.";
-            saveFlag(order, BigDecimal.ONE, List.of(reason), "rule-baseline-v1", "rule");
-        }
+        // The experimental model is evaluated offline. Live reviews use a transparent rule.
+        long timeouts = features.get("timeouts_per_device_15m").longValue();
+        if (timeouts < ruleTimeoutThreshold) return;
+        String reason = "Same device timed out " + timeouts
+                + " times in 15 minutes. Look at this order.";
+        saveFlag(order, BigDecimal.ONE, List.of(reason), "rule-baseline-v1", "rule");
     }
 
     Map<String, Double> calculateNumericFeatures(Order order, LocalDateTime now) {

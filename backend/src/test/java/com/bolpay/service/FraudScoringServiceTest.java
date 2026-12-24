@@ -27,7 +27,7 @@ import static org.mockito.Mockito.*;
 
 class FraudScoringServiceTest {
     @Test
-    void availableMlCreatesReviewFlagWithoutChangingOrderStatus() throws Exception {
+    void liveReviewUsesRuleEvenWhenMlIsAvailable() throws Exception {
         Fixture f = new Fixture();
         AtomicReference<String> postedBody = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -48,17 +48,16 @@ class FraudScoringServiceTest {
             FraudScoringService service = new FraudScoringService(f.orders, f.scans, f.flags, httpClient,
                     mock(SimpMessagingTemplate.class));
             ReflectionTestUtils.setField(service, "ruleTimeoutThreshold", 3);
+            when(f.orders.countDeviceTimeouts(eq(f.order.getDeviceFingerprintHash()), any(), any())).thenReturn(3L);
 
             service.scoreExpiredOrderSynchronously(f.order.getId());
 
             FraudFlag flag = f.savedFlag();
-            assertEquals("isolation_forest", flag.getScorer());
-            assertEquals("2.0.0", flag.getModelVersion());
+            assertEquals("rule", flag.getScorer());
+            assertEquals("rule-baseline-v1", flag.getModelVersion());
             assertEquals(Order.OrderStatus.EXPIRED, f.order.getStatus());
             verify(f.orders, never()).save(any(Order.class));
-            assertTrue(postedBody.get().contains("\"features\""));
-            assertFalse(postedBody.get().contains("ORDER123"));
-            assertFalse(postedBody.get().contains("hashed-device-only"));
+            assertNull(postedBody.get(), "Live scoring must not call the experimental model");
         } finally {
             server.stop(0);
         }

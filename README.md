@@ -1,5 +1,11 @@
 # BolPay - Payment Verification Platform
 
+BolPay is a simulated Hindi-first order matching and payment queue. Customers
+enter items and an amount, and vendors match the confirmed payment to a token
+before marking the order served. Live risk review uses a rule baseline.
+See [recovery and verification](docs/recovery-verification.md) for the demo,
+evidence requirements and limitations.
+
 A payment verification dashboard prototype for small Indian vendors (paratha stalls, tea carts, autos) to help review payment status against server-side gateway events.
 
 **Repository data note:** All vendor names, phone numbers, and UPI IDs in this repository are fictional test data. The payment workflow and gateway are mocked; do not use these fixtures as real customer or merchant records.
