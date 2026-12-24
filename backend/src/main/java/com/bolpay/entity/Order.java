@@ -9,6 +9,9 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Order entity representing a payment order
@@ -63,6 +66,14 @@ public class Order {
 
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "items", nullable = false, columnDefinition = "jsonb")
+    @Builder.Default
+    private List<String> items = List.of();
+
+    @Column(name = "served_at")
+    private LocalDateTime servedAt;
 
     @Column(name = "device_fingerprint_hash", length = 64)
     private String deviceFingerprintHash;

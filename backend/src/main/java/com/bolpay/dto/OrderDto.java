@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * DTO for Order entity
@@ -30,4 +31,6 @@ public class OrderDto {
     private LocalDateTime expiresAt;
     private LocalDateTime escalateAt;
     private LocalDateTime paidAt;
+    private List<String> items;
+    private LocalDateTime servedAt;
 }

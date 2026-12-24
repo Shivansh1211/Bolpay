@@ -10,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * DTO for creating a new order
@@ -33,4 +34,7 @@ public class CreateOrderRequest {
 
     @jakarta.validation.constraints.Size(max = 200)
     private String deviceId; // Hashed by the backend before storage; never sent to ML.
+
+    @jakarta.validation.constraints.Size(max = 30)
+    private List<@NotBlank @jakarta.validation.constraints.Size(max = 100) String> items;
 }

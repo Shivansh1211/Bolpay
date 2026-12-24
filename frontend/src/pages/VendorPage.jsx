@@ -20,6 +20,7 @@ const VendorPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [amount, setAmount] = useState('');
+  const [items, setItems] = useState('');
   const [order, setOrder] = useState(null);
   const [creating, setCreating] = useState(false);
   const [orderStatus, setOrderStatus] = useState(null);
@@ -101,7 +102,8 @@ const VendorPage = () => {
     setCreating(true);
     try {
       const deviceId = localStorage.getItem('bolpay_device_id');
-      const response = await orderAPI.create({ vendorSlug: slug, amount: parseFloat(amount), deviceId });
+      const response = await orderAPI.create({ vendorSlug: slug, amount: parseFloat(amount), deviceId,
+        items: items.split('\n').map(item => item.trim()).filter(Boolean) });
       setOrder(response.data);
       setTimeLeft(Math.max(0, Math.floor((new Date(response.data.expiresAt) - Date.now()) / 1000)));
       window.setTimeout(() => openCheckout(response.data), 500);
@@ -176,6 +178,9 @@ const VendorPage = () => {
                   className="amount-value pl-12"
                 />
               </div>
+              <label className="field-label" htmlFor="order-items">{t('orderItems')}</label>
+              <textarea id="order-items" className="mb-3 w-full border p-3" maxLength={3000}
+                value={items} onChange={event => setItems(event.target.value)} />
               <p className="mb-5 text-small text-text-secondary">{t('saveAmount')}</p>
               {error === 'payment' && <p role="alert" className="mb-4 rounded-sm border-l-4 border-status-expired px-3 py-2">{t('paymentError')}</p>}
               <Button type="submit" variant="primary" size="lg" disabled={creating} loading={creating} className="w-full">

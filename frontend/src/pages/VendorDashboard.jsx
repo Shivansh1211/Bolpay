@@ -77,6 +77,25 @@ const VendorDashboard = () => {
   const [glanceMode, setGlanceMode] = useState(false);
   const [scanCount, setScanCount] = useState(0);
   const [recentScan, setRecentScan] = useState(false);
+  const [live, setLive] = useState(false);
+  const [serveError, setServeError] = useState('');
+
+  const serveOrder = async (orderCode) => {
+    try {
+      const response = await fetch(`/api/vendor/orders/${orderCode}/serve`, {
+        method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      if (!response.ok) throw new Error('serve failed');
+      setServeError('');
+      setBoardData(previous => ({ ...previous,
+        serviceQueue: (previous.serviceQueue || []).filter(order => order.orderCode !== orderCode),
+        paidOrders: previous.paidOrders.map(order => order.orderCode === orderCode ? { ...order, servedAt: new Date().toISOString() } : order),
+        allOrders: previous.allOrders.map(order => order.orderCode === orderCode ? { ...order, servedAt: new Date().toISOString() } : order)
+      }));
+    } catch {
+      setServeError(t('paymentError'));
+    }
+  };
 
   useEffect(() => {
     if (!authLoading && !user?.id) navigate('/login', { replace: true });
@@ -106,6 +125,10 @@ const VendorDashboard = () => {
     // Connect to WebSocket for real-time updates (quiet by default)
     if (user?.id) {
       connectWebSocket((orderData) => {
+        if (orderData.servedAt) {
+          fetchBoardData();
+          return;
+        }
         if (orderData.eventType === 'FRAUD_FLAG') {
           fetchBoardData();
           return;
@@ -137,9 +160,13 @@ const VendorDashboard = () => {
               : orderData.status === 'PAID'
                 ? (language === 'hi'
                   ? `अच्छी खबर। ${orderData.amount} रुपये मिल गए हैं। टोकन ${orderData.token} है।`
-                  : `Good news. ₹${orderData.amount} has been received. The token is ${orderData.token}.`)
+                  : `Token ${orderData.token}. ${(orderData.items || []).join(', ')}. ₹${orderData.amount} received.`)
                 : null;
-          if (message) speakVendorAnnouncement(message, language);
+          if (message) {
+            const items = (orderData.items || []).join(', ');
+            speakVendorAnnouncement(language === 'hi' && orderData.status === 'PAID'
+              ? `${orderData.token}. ${items}. ${orderData.amount} रुपये।` : message, language);
+          }
         }
         
         // Refresh board data
@@ -149,10 +176,13 @@ const VendorDashboard = () => {
         setTimeout(() => {
           setShowPaymentAlert(false);
         }, 5000);
-      }, user.id, localStorage.getItem('token'));
+      }, user.id, localStorage.getItem('token'), setLive);
     }
 
+    const polling = window.setInterval(fetchBoardData, 15000);
+
     return () => {
+      window.clearInterval(polling);
       disconnectWebSocket();
     };
   }, [user?.id, language, voiceEnabled]);
@@ -240,6 +270,8 @@ const VendorDashboard = () => {
       </header>
 
       <main className="page-width py-6">
+        {!live && <p role="status" className="mb-4 border p-3">{t('offline')}</p>}
+        {serveError && <p role="alert">{serveError}</p>}
         <div className="board-counters" aria-label={t('orders')}>
           {recentScan && <p className="col-span-full text-status-paying font-semibold" role="status" aria-live="polite">{t('customerJustScanned')}</p>}
           <div className="board-counter"><span className="board-counter-label"><span aria-hidden="true">◉</span>{t('scanned')}</span><span data-testid="scan-count" className="board-counter-value">{scanCount}</span><span className="text-tiny text-text-secondary">{t('customersToday')}</span></div>
@@ -367,7 +399,7 @@ const VendorDashboard = () => {
                 </svg>
                 {t('paidTenMinutes')} ({boardData?.paidOrders?.length || 0})
               </h2>
-              {boardData?.paidOrders?.length === 0 ? (
+              {(boardData?.serviceQueue || []).length === 0 ? (
                 <div className="text-center py-8 text-text-secondary">
                   <svg className="w-12 h-12 mx-auto mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -376,9 +408,14 @@ const VendorDashboard = () => {
                 </div>
               ) : (
                 <div className="order-list" role="list">
-                  {(boardData?.paidOrders || []).map((order, index) => (
+                  {(boardData?.serviceQueue || []).map((order, index) => (
                     <div key={order.id} data-testid={`paid-order-${order.id}`} className={index < 3 ? 'ring-2 ring-status-paid rounded-sm' : ''}>
                       <OrderRow order={order} type="paid" t={t} />
+                      <p className="px-3">{(order.items || []).join(', ')}</p>
+                      <button className="m-2 border p-3" onClick={() => serveOrder(order.orderCode)}>{t('serve')}</button>
+                      <button className="m-2 border p-3" onClick={() => speakVendorAnnouncement(
+                        `${order.token}. ${(order.items || []).join(', ')}. ₹${order.amount}`, language
+                      )}>{t('replay')}</button>
                     </div>
                   ))}
                 </div>

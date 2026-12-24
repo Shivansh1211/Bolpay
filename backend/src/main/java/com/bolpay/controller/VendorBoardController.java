@@ -34,6 +34,12 @@ public class VendorBoardController {
     private final ScanSessionService scanSessionService;
     private final FraudScoringService fraudScoringService;
 
+    @PostMapping("/orders/{orderCode}/serve")
+    public ResponseEntity<Void> serveOrder(@PathVariable String orderCode, Authentication authentication) {
+        orderService.serveOrder(orderCode, authService.extractVendorIdFromAuthentication(authentication));
+        return ResponseEntity.noContent().build();
+    }
+
     /**
      * Get vendor board data
      * GET /api/vendor/board
@@ -43,18 +49,23 @@ public class VendorBoardController {
         Long vendorId = authService.extractVendorIdFromAuthentication(authentication);
         
         // Get paying now (PENDING orders)
-        List<OrderDto> pendingOrders = orderService.getOrdersByVendor(vendorId).stream()
+        List<OrderDto> allOrders = orderService.getOrdersByVendor(vendorId);
+        List<OrderDto> pendingOrders = allOrders.stream()
                 .filter(o -> "PENDING".equals(o.getStatus()))
                 .toList();
         
         // Get paid in last 10 minutes
         LocalDateTime tenMinutesAgo = LocalDateTime.now().minusMinutes(10);
-        List<OrderDto> recentPaidOrders = orderService.getOrdersByVendor(vendorId).stream()
+        List<OrderDto> recentPaidOrders = allOrders.stream()
                 .filter(o -> "PAID".equals(o.getStatus()) && o.getPaidAt() != null && o.getPaidAt().isAfter(tenMinutesAgo))
                 .toList();
         
         // Get all orders
-        List<OrderDto> allOrders = orderService.getOrdersByVendor(vendorId);
+        List<OrderDto> serviceQueue = allOrders.stream()
+                .filter(o -> "PAID".equals(o.getStatus()) && o.getServedAt() == null)
+                .sorted(java.util.Comparator.comparing(OrderDto::getPaidAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .toList();
         
         // Get unresolved incidents
         List<IncidentLog> unresolvedIncidents = incidentLogService.getUnresolvedIncidents(vendorId);
@@ -67,6 +78,7 @@ public class VendorBoardController {
         response.put("payingNow", pendingOrders.size());
         response.put("paidLast10Min", recentPaidOrders.size());
         response.put("paidOrders", recentPaidOrders);
+        response.put("serviceQueue", serviceQueue);
         response.put("waitingOrders", pendingOrders);
         response.put("allOrders", allOrders);
         response.put("unresolvedIncidents", unresolvedIncidents);

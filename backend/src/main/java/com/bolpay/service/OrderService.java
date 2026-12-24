@@ -91,6 +91,7 @@ public class OrderService {
                 .vendorId(vendor.getId())
                 .status(Order.OrderStatus.PENDING)
                 .amount(request.getAmount())
+                .items(request.getItems() == null ? List.of() : List.copyOf(request.getItems()))
                 .orderCode(orderCode)
                 .token(token)
                 .createdAt(now)
@@ -126,6 +127,21 @@ public class OrderService {
         return orderRepository.findByOrderCode(orderCode)
                 .map(this::mapToDto)
                 .orElse(null);
+    }
+
+    @Transactional
+    public void serveOrder(String orderCode, Long vendorId) {
+        Order order = orderRepository.findByOrderCodeForUpdate(orderCode)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        if (!vendorId.equals(order.getVendorId())) throw new IllegalArgumentException("Order not found");
+        if (order.getStatus() != Order.OrderStatus.PAID) {
+            throw new IllegalStateException("Only confirmed payments can be served");
+        }
+        if (order.getServedAt() == null) {
+            order.setServedAt(LocalDateTime.now());
+            orderRepository.save(order);
+            notifyVendorAfterCommit(order);
+        }
     }
 
     /**
@@ -337,6 +353,8 @@ public class OrderService {
                 .expiresAt(order.getExpiresAt())
                 .escalateAt(order.getEscalateAt())
                 .paidAt(order.getPaidAt())
+                .items(order.getItems())
+                .servedAt(order.getServedAt())
                 .build();
     }
 

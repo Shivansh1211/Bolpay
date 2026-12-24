@@ -2,6 +2,7 @@ import { createContext, createElement, useContext, useEffect, useState } from 'r
 
 const messages = {
   en: {
+    orderItems: 'Items (one per line)', serve: 'Mark served', served: 'Served', replay: 'Replay announcement', offline: 'Live connection unavailable. Checking for updates periodically.',
     language: 'Language', english: 'English', hindi: 'हिन्दी', brand: 'BolPay',
     securePayment: 'Payment', vendorBoard: 'Vendor board', logout: 'Log out', processing: 'Processing…',
     voice: 'Voice announcements', on: 'On', off: 'Off', scanned: 'Scanned', customerJustScanned: 'A customer just scanned this QR', customersToday: 'Customers today',
@@ -43,6 +44,7 @@ const messages = {
     inviteCodeError: 'This registration needs a valid invite code. Check it with the person who invited you and try again.',
   },
   hi: {
+    orderItems: 'सामान (हर पंक्ति में एक)', serve: 'परोस दिया', served: 'परोस दिया गया', replay: 'आवाज़ फिर सुनें', offline: 'लाइव कनेक्शन उपलब्ध नहीं है। समय-समय पर अपडेट जाँचे जा रहे हैं।',
     language: 'भाषा', english: 'English', hindi: 'हिन्दी', brand: 'बोलपे',
     securePayment: 'भुगतान', vendorBoard: 'विक्रेता बोर्ड', logout: 'लॉग आउट', processing: 'काम हो रहा है…',
     voice: 'आवाज़ की सूचना', on: 'चालू', off: 'बंद', scanned: 'स्कैन', customerJustScanned: 'ग्राहक ने अभी यह QR स्कैन किया', customersToday: 'आज के ग्राहक',
