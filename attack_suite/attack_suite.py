@@ -6,6 +6,7 @@ import requests
 import time
 import random
 import json
+import uuid
 from datetime import datetime
 
 BASE_URL = "http://localhost:8080/api"
@@ -61,6 +62,7 @@ class AttackSuite:
         """Test webhook with forged signature"""
         try:
             payload = {
+                "event_id": uuid.uuid4().hex,
                 "order_code": "TEST123",
                 "amount": 100.00,
                 "status": "PAID"
@@ -86,6 +88,7 @@ class AttackSuite:
         """Test webhook without required headers"""
         try:
             payload = {
+                "event_id": uuid.uuid4().hex,
                 "order_code": "TEST123",
                 "amount": 100.00,
                 "status": "PAID"
@@ -104,6 +107,7 @@ class AttackSuite:
         """Test webhook with old timestamp (replay attack)"""
         try:
             payload = {
+                "event_id": uuid.uuid4().hex,
                 "order_code": "TEST123",
                 "amount": 100.00,
                 "status": "PAID"

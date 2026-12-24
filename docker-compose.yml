@@ -22,7 +22,7 @@ services:
       dockerfile: Dockerfile
     container_name: bolpay-backend
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/bolpay
       SPRING_DATASOURCE_USERNAME: bolpay_user
@@ -79,7 +79,7 @@ services:
         VITE_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:5173}
     container_name: bolpay-frontend
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     depends_on:
       - backend
     networks: [internal]

@@ -4,6 +4,7 @@ import hashlib
 import base64
 import time
 import secrets
+import uuid
 import json
 import os
 from functools import wraps
@@ -474,7 +475,7 @@ def send_webhook():
     
     # Prepare webhook payload
     webhook_payload = {
-        'event_id': f"evt_{int(time.time() * 1000)}",
+        'event_id': f"evt_{uuid.uuid4().hex}",
         'order_code': order_id,
         'amount': data.get('order_amount', order['order_amount']),
         'status': data.get('order_status'),
@@ -488,10 +489,6 @@ def send_webhook():
     
     if scenario == 'forged':
         signature = 'bad_signature'
-    elif scenario == 'duplicate':
-        # Use same event_id for duplicate
-        webhook_payload['event_id'] = f"evt_{int(time.time() * 1000)}"
-        signature = generate_signature(timestamp, payload_str)
     else:
         signature = generate_signature(timestamp, payload_str)
     
@@ -506,6 +503,8 @@ def send_webhook():
     
     try:
         import requests
+        if scenario == 'duplicate':
+            requests.post(webhook_url, data=payload_str, headers=headers, timeout=5)
         response = requests.post(webhook_url, data=payload_str, headers=headers, timeout=5)
         return jsonify({
             'status': 'webhook sent',

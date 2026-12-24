@@ -104,13 +104,13 @@ public class OrderController {
             ));
         }
         
-        return ResponseEntity.ok(Map.of(
-                "found", true,
-                "orderCode", order.getOrderCode(),
-                "status", order.getStatus(),
-                "amount", order.getAmount(),
-                "paidAt", order.getPaidAt(),
-                "createdAt", order.getCreatedAt()
-        ));
+        Map<String, Object> result = new HashMap<>();
+        result.put("found", true);
+        result.put("orderCode", order.getOrderCode());
+        result.put("status", order.getStatus());
+        result.put("amount", order.getAmount());
+        result.put("paidAt", order.getPaidAt());
+        result.put("createdAt", order.getCreatedAt());
+        return ResponseEntity.ok(result);
     }
 }

@@ -40,6 +40,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String phoneNumber = authService.extractPhoneNumber(token);
                 Long vendorId = authService.extractVendorId(token);
 
+                // Registration proof tokens have no vendor ID and cannot authenticate vendor APIs.
+                if (vendorId == null) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         phoneNumber,
                         null,

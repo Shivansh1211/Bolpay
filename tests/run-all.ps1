@@ -43,6 +43,7 @@ $previousCorsOrigins = $env:CORS_ALLOWED_ORIGINS
 $previousInviteCode = $env:INVITE_CODE
 $previousTestInviteCode = $env:TEST_INVITE_CODE
 $localTestInvite = 'local-' + [guid]::NewGuid().ToString('N')
+try {
 $env:DEMO_OTP = 'true'
 $env:INVITE_CODE = $localTestInvite
 $env:TEST_INVITE_CODE = $localTestInvite
@@ -95,7 +96,8 @@ Write-Host 'PASS: Playwright customer flow, vendor live board, voice announcemen
 
 Write-Host '== Restore manual-test order expiry =='
 $env:DEMO_OTP = 'true'
-$env:INVITE_CODE = $localTestInvite
+# Keep the host/.env invite code for manual registration. The temporary
+# invite code is passed directly to smoke and Playwright test processes above.
 $env:EXPIRE_AFTER = '150'
 $env:EXPIRY_CHECK_MS = '30000'
 try {
@@ -109,3 +111,13 @@ try {
 Write-Host 'PASS: local backend restored to 150-second order expiry for manual testing'
 
 Write-Host 'ALL TESTS PASSED.'
+} finally {
+    $env:DEMO_OTP = $previousDemoOtp
+    $env:EXPIRE_AFTER = $previousExpiryAfter
+    $env:EXPIRY_CHECK_MS = $previousExpiryCheck
+    $env:CORS_ALLOWED_ORIGINS = $previousCorsOrigins
+    $env:INVITE_CODE = $previousInviteCode
+    $env:TEST_INVITE_CODE = $previousTestInviteCode
+    # Restore the backend even when an earlier test throws.
+    Invoke-Checked 'docker' @('compose', 'up', '-d', '--force-recreate', 'backend')
+}

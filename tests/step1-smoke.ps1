@@ -8,15 +8,29 @@ function Invoke-CheckedDocker {
     }
 }
 
+function Get-DockerContainerLogs {
+    param([string]$ContainerName)
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        # Windows PowerShell 5.1 can promote native stderr to a terminating
+        # error when ErrorActionPreference is Stop. Docker logs may emit
+        # harmless JVM notices on stderr, so capture both streams safely.
+        $ErrorActionPreference = 'Continue'
+        return (docker logs $ContainerName 2>&1 | Out-String)
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+}
+
 function Wait-ForBackend {
     param([string]$ContainerName)
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         $state = docker inspect --format '{{.State.Status}}' $ContainerName 2>$null
         if ($LASTEXITCODE -ne 0 -or $state -eq 'exited' -or $state -eq 'dead') {
-            docker logs $ContainerName 2>&1 | Write-Host
+            Get-DockerContainerLogs $ContainerName | Write-Host
             throw 'Smoke backend stopped during startup.'
         }
-        $logs = docker logs $ContainerName 2>&1 | Out-String
+        $logs = Get-DockerContainerLogs $ContainerName
         if ($logs -match 'Started BolPayApplication') {
             return
         }
@@ -26,7 +40,7 @@ function Wait-ForBackend {
         }
         Start-Sleep -Seconds 2
     }
-    docker logs $ContainerName 2>&1 | Write-Host
+    Get-DockerContainerLogs $ContainerName | Write-Host
     throw 'Timed out waiting for the smoke backend to start.'
 }
 
