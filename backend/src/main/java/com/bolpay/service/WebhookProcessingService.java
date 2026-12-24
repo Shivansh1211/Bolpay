@@ -22,7 +22,7 @@ public class WebhookProcessingService {
     @Transactional
     public void process(String eventId, String rawPayload, String orderCode, BigDecimal amount,
             String status, String gatewayRef) {
-        Order order = orderRepository.findByOrderCode(orderCode)
+        Order order = orderRepository.findByOrderCodeForUpdate(orderCode)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
         WebhookEvent event = WebhookEvent.builder().eventId(eventId).order(order).orderId(order.getId())
                 .gateway("mock").payload(rawPayload).status(WebhookEvent.WebhookStatus.REJECTED).build();

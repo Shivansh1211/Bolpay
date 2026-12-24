@@ -115,6 +115,12 @@ public class VendorBoardController {
         return ResponseEntity.ok(incidents);
     }
 
+    @PostMapping("/incidents/{id}/resolve")
+    public ResponseEntity<Void> resolveIncident(@PathVariable Long id, Authentication authentication) {
+        incidentLogService.resolveIncident(id, authService.extractVendorIdFromAuthentication(authentication));
+        return ResponseEntity.noContent().build();
+    }
+
     /**
      * Get QR card data
      * GET /api/vendor/qr-card

@@ -2,6 +2,8 @@ package com.bolpay.repository;
 
 import com.bolpay.entity.Order;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
@@ -18,11 +20,22 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Optional<Order> findByOrderCode(String orderCode);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.orderCode = :code")
+    Optional<Order> findByOrderCodeForUpdate(@Param("code") String code);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.id = :id")
+    Optional<Order> findByIdForUpdate(@Param("id") Long id);
+
     List<Order> findByVendorIdOrderByCreatedAtDesc(Long vendorId);
 
     List<Order> findByVendorIdAndStatusOrderByCreatedAtDesc(Long vendorId, Order.OrderStatus status);
 
     List<Order> findByStatusAndExpiresAtBefore(Order.OrderStatus status, LocalDateTime now);
+
+    @Query("select o.id from Order o where o.status = :status and o.expiresAt <= :now")
+    List<Long> findExpiredOrderIds(@Param("status") Order.OrderStatus status, @Param("now") LocalDateTime now);
 
     List<Order> findByStatusAndCreatedAtAfter(Order.OrderStatus status, LocalDateTime after);
 

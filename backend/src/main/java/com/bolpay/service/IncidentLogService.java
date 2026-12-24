@@ -26,10 +26,15 @@ public class IncidentLogService {
      */
     @Transactional
     public IncidentLog createIncident(Long orderId, Long vendorId, IncidentType incidentType, String description) {
-        Order order = orderRepository.findById(orderId).orElse(null);
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        if (!vendorId.equals(order.getVendorId())) throw new IllegalArgumentException("Vendor mismatch");
+        var existing = incidentLogRepository.findByOrderIdAndIncidentType(orderId, incidentType);
+        if (existing.isPresent()) return existing.get();
         
         IncidentLog incident = IncidentLog.builder()
                 .order(order)
+                .vendor(order.getVendor())
                 .orderId(orderId)
                 .vendorId(vendorId)
                 .incidentType(incidentType)
@@ -53,19 +58,15 @@ public class IncidentLogService {
      * Get all incidents for a vendor
      */
     public List<IncidentLog> getIncidentsByVendor(Long vendorId) {
-        return incidentLogRepository.findByVendorIdAndResolvedOrderByCreatedAtDesc(vendorId, false);
+        return incidentLogRepository.findByVendorIdOrderByCreatedAtDesc(vendorId);
     }
 
-    /**
-     * Resolve an incident
-     */
     @Transactional
-    public void resolveIncident(Long incidentId) {
-        IncidentLog incident = incidentLogRepository.findById(incidentId)
+    public void resolveIncident(Long incidentId, Long vendorId) {
+        IncidentLog incident = incidentLogRepository.findByIdAndVendorId(incidentId, vendorId)
                 .orElseThrow(() -> new IllegalArgumentException("Incident not found"));
         incident.setResolved(true);
         incident.setResolvedAt(LocalDateTime.now());
         incidentLogRepository.save(incident);
-        log.info("Resolved incident: id={}", incidentId);
     }
 }

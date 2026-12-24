@@ -154,7 +154,7 @@ public class OrderService {
      */
     @Transactional
     public void markOrderAsPaid(String orderCode, String gatewayRef) {
-        Order order = orderRepository.findByOrderCode(orderCode)
+        Order order = orderRepository.findByOrderCodeForUpdate(orderCode)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
 
         // Check if already paid
@@ -164,7 +164,8 @@ public class OrderService {
         }
 
         // Check if expired - mark as LATE_PAID instead of FLAGGED
-        if (order.getStatus() == Order.OrderStatus.EXPIRED) {
+        if (order.getStatus() == Order.OrderStatus.EXPIRED ||
+                !order.getExpiresAt().isAfter(LocalDateTime.now())) {
             log.warn("Expired order callback marked as late payment");
             order.setStatus(Order.OrderStatus.LATE_PAID);
             order.setPaidAt(LocalDateTime.now());
@@ -191,18 +192,30 @@ public class OrderService {
      */
     @Transactional
     public void markExpiredOrders() {
-        List<Order> expiredOrders = orderRepository.findByStatusAndExpiresAtBefore(
+        List<Long> expiredOrders = orderRepository.findExpiredOrderIds(
                 Order.OrderStatus.PENDING,
                 LocalDateTime.now()
         );
 
-        for (Order order : expiredOrders) {
+        for (Long id : expiredOrders) {
+            Order order = orderRepository.findByIdForUpdate(id).orElse(null);
+            if (order == null || order.getStatus() != Order.OrderStatus.PENDING ||
+                    order.getExpiresAt().isAfter(LocalDateTime.now())) continue;
             order.setStatus(Order.OrderStatus.EXPIRED);
             orderRepository.save(order);
             notifyVendorAfterCommit(order);
             scheduleFraudScoringAfterCommit(order.getId());
             log.info("Order marked as EXPIRED");
         }
+    }
+
+    @Transactional
+    public void markGatewayFailed(String orderCode) {
+        Order order = orderRepository.findByOrderCodeForUpdate(orderCode).orElseThrow();
+        if (order.getStatus() != Order.OrderStatus.PENDING) return;
+        order.setStatus(Order.OrderStatus.EXPIRED);
+        orderRepository.save(order);
+        notifyVendorAfterCommit(order);
     }
 
     private void scheduleFraudScoringAfterCommit(Long orderId) {

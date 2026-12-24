@@ -10,6 +10,11 @@ import java.util.List;
 
 @Repository
 public interface IncidentLogRepository extends JpaRepository<IncidentLog, Long> {
+    java.util.Optional<IncidentLog> findByOrderIdAndIncidentType(Long orderId, IncidentType type);
+
+    java.util.Optional<IncidentLog> findByIdAndVendorId(Long id, Long vendorId);
+
+    List<IncidentLog> findByVendorIdOrderByCreatedAtDesc(Long vendorId);
 
     List<IncidentLog> findByVendorIdAndResolvedOrderByCreatedAtDesc(Long vendorId, Boolean resolved);
 

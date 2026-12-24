@@ -25,6 +25,7 @@ public class ReconciliationService {
     private final OrderRepository orderRepository;
     private final OrderService orderService;
     private final PaymentGateway paymentGateway;
+    private final IncidentLogService incidentLogService;
 
     @Value("${order.reconcile-min-age-seconds:10}")
     private int minimumOrderAgeSeconds;
@@ -34,16 +35,16 @@ public class ReconciliationService {
      * Runs every 20-30 seconds as per spec
      */
     @Scheduled(fixedRateString = "${order.reconciliation-check-ms:25000}")
-    @Transactional
     public void reconcilePendingOrders() {
         log.info("Starting reconciliation of pending orders");
 
         // Get PENDING orders that are older than 10 seconds (give time for webhook)
         LocalDateTime cutoff = LocalDateTime.now().minusSeconds(minimumOrderAgeSeconds);
-        List<Order> pendingOrders = orderRepository.findByStatusAndCreatedAtBefore(
+        List<Order> pendingOrders = new java.util.ArrayList<>(orderRepository.findByStatusAndCreatedAtBefore(
                 Order.OrderStatus.PENDING,
                 cutoff
-        );
+        ));
+        pendingOrders.addAll(orderRepository.findByStatusAndCreatedAtBefore(Order.OrderStatus.EXPIRED, cutoff));
 
         log.info("Found {} pending orders to reconcile", pendingOrders.size());
 
@@ -79,8 +80,7 @@ public class ReconciliationService {
             
             case FAILED:
                 log.info("Order {} is FAILED in gateway, marking as EXPIRED", order.getOrderCode());
-                order.setStatus(Order.OrderStatus.EXPIRED);
-                orderRepository.save(order);
+                orderService.markGatewayFailed(order.getOrderCode());
                 break;
             
             case PENDING:
@@ -116,15 +116,17 @@ public class ReconciliationService {
 
         // Get EXPIRED and LATE_PAID orders past escalate_at time
         LocalDateTime now = LocalDateTime.now();
-        List<Order> ordersToEscalate = orderRepository.findByStatusAndEscalateAtBefore(Order.OrderStatus.EXPIRED, now);
+        List<Order> ordersToEscalate = new java.util.ArrayList<>(orderRepository.findByStatusAndEscalateAtBefore(Order.OrderStatus.EXPIRED, now));
         ordersToEscalate.addAll(orderRepository.findByStatusAndEscalateAtBefore(Order.OrderStatus.LATE_PAID, now));
 
         log.info("Found {} orders to escalate", ordersToEscalate.size());
 
-        // In a real implementation, these would be logged to an incident table
         for (Order order : ordersToEscalate) {
-            log.warn("Escalating order {} to incident log - status: {}",
-                order.getOrderCode(), order.getStatus());
+            incidentLogService.createIncident(order.getId(), order.getVendorId(),
+                    order.getStatus() == Order.OrderStatus.LATE_PAID
+                            ? com.bolpay.entity.IncidentLog.IncidentType.LATE_PAYMENT
+                            : com.bolpay.entity.IncidentLog.IncidentType.TIMEOUT,
+                    "Order requires payment review");
         }
     }
 }

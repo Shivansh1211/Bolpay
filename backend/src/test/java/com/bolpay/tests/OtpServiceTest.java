@@ -76,4 +76,36 @@ class OtpServiceTest {
         assertNotNull(previous.getUsedAt());
         verify(repository).saveAll(List.of(previous));
     }
+
+    @Test
+    void verifiedOtpCannotBeReused() {
+        OtpSessionRepository repository = mock(OtpSessionRepository.class);
+        AtomicReference<OtpSession> persisted = new AtomicReference<>();
+        when(repository.findByPhoneNumberAndUsedAtIsNull(anyString())).thenReturn(List.of());
+        when(repository.save(any(OtpSession.class))).thenAnswer(invocation -> {
+            OtpSession session = invocation.getArgument(0);
+            persisted.set(session);
+            return session;
+        });
+        when(repository.findFirstByPhoneNumberAndUsedAtIsNullAndExpiresAtAfterOrderByCreatedAtDescIdDesc(
+                anyString(), any(LocalDateTime.class)))
+                .thenAnswer(invocation -> {
+                    OtpSession session = persisted.get();
+                    LocalDateTime now = invocation.getArgument(1);
+                    return session != null && session.getUsedAt() == null && session.getExpiresAt().isAfter(now)
+                            ? Optional.of(session) : Optional.empty();
+                });
+        when(repository.findFirstByPhoneNumberAndUsedAtIsNullOrderByCreatedAtDescIdDesc(anyString()))
+                .thenAnswer(invocation -> {
+                    OtpSession session = persisted.get();
+                    return session != null && session.getUsedAt() == null ? Optional.of(session) : Optional.empty();
+                });
+
+        OtpService service = new OtpService(repository);
+        String code = service.generateAndSendOtp("9000001237");
+
+        assertTrue(service.verifyOtp("9000001237", code));
+        assertFalse(service.verifyOtp("9000001237", code));
+        assertNotNull(persisted.get().getUsedAt());
+    }
 }
