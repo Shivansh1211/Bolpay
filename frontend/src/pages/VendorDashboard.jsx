@@ -160,7 +160,7 @@ export default function VendorDashboard() {
         <LanguageSelect language={language} setLanguage={setLanguage} />
         <button className="secondary-action" aria-pressed={voice} onClick={() => {
           localStorage.setItem('voiceAnnouncements', String(!voice)); setVoice(!voice);
-        }}>Voice {voice ? t('on') : t('off')}</button>
+        }}>{t('voiceShort')} {voice ? t('on') : t('off')}</button>
         <button className="secondary-action" onClick={() => { logout(); navigate('/login'); }}>{t('logout')}</button>
       </div>
     </div></header>

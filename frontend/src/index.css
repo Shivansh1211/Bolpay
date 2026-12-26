@@ -75,6 +75,15 @@
   border-bottom: 4px solid #351416;
 }
 
+.app-header .secondary-action {
+  color: var(--cream);
+  border-color: rgba(255, 248, 236, .72);
+}
+
+.app-header .secondary-action:hover {
+  background: rgba(255, 248, 236, .12);
+}
+
 .app-header-inner {
   width: min(100% - 32px, 1120px);
   min-height: 72px;

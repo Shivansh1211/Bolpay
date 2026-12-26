@@ -177,10 +177,10 @@ const VendorPage = () => {
                       <span>{item.name} · ₹{item.price} {item.soldOut && t('soldOut')}</span>
                       <div className="flex items-center gap-2">
                         <button type="button" className="min-h-12 min-w-12 border" disabled={item.soldOut}
-                          aria-label={`Remove ${item.name}`} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.max(0, (q[item.id] || 0) - 1) }))}>−</button>
+                          aria-label={t('removeQuantity', { item: item.name })} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.max(0, (q[item.id] || 0) - 1) }))}>−</button>
                         <span>{quantities[item.id] || 0}</span>
                         <button type="button" className="min-h-12 min-w-12 border" disabled={item.soldOut}
-                          aria-label={`Add ${item.name}`} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.min(20, (q[item.id] || 0) + 1) }))}>+</button>
+                          aria-label={t('addQuantity', { item: item.name })} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.min(20, (q[item.id] || 0) + 1) }))}>+</button>
                       </div>
                     </div>
                   ))}

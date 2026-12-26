@@ -2,6 +2,7 @@ import { createContext, createElement, useContext, useEffect, useState } from 'r
 
 const messages = {
   en: {
+    voiceShort: 'Voice', addQuantity: 'Add {item}', removeQuantity: 'Remove {item}',
     labNotice: 'Local simulation. These requests change the selected test order where applicable.',
     labOrder: 'Test order', labSelect: 'Select an order', labUnavailable: 'Lab unavailable.',
     labFake: 'Fake success display', labForged: 'Forged webhook', labDuplicate: 'Replay webhook',
@@ -55,6 +56,7 @@ const messages = {
     inviteCodeError: 'This registration needs a valid invite code. Check it with the person who invited you and try again.',
   },
   hi: {
+    voiceShort: 'आवाज़', addQuantity: '{item} जोड़ें', removeQuantity: '{item} हटाएँ',
     labNotice: 'स्थानीय सिमुलेशन। ये अनुरोध चुने गए परीक्षण ऑर्डर को बदल सकते हैं।',
     labOrder: 'परीक्षण ऑर्डर', labSelect: 'ऑर्डर चुनें', labUnavailable: 'लैब उपलब्ध नहीं है।',
     labFake: 'झूठी सफलता दिखाएँ', labForged: 'जाली वेबहुक', labDuplicate: 'वेबहुक दोहराएँ',
