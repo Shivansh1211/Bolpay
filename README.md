@@ -1,293 +1,84 @@
-# BolPay - Payment Verification Platform
+# BolPay
 
-BolPay is a simulated Hindi-first order matching and payment queue. Customers
-enter items and an amount, and vendors match the confirmed payment to a token
-before marking the order served. Live risk review uses a rule baseline.
-See [recovery and verification](docs/recovery-verification.md) for the demo,
-evidence requirements and limitations.
+BolPay is a Hindi-first order and simulated payment queue for busy food stalls.
+A customer selects items, pays through a local mock checkout and receives a
+private pickup code. The vendor sees the token, items and amount, checks the
+customer's code and marks the order served once. Cash orders are recorded
+separately and never shown as verified payments.
 
-A payment verification dashboard prototype for small Indian vendors (paratha stalls, tea carts, autos) to help review payment status against server-side gateway events.
+BolPay verifies server-side mock gateway events. It cannot detect QR sticker
+swaps, dishonest vendors, or payments made outside BolPay. It does not move
+real money or send real SMS.
 
-**Repository data note:** All vendor names, phone numbers, and UPI IDs in this repository are fictional test data. The payment workflow and gateway are mocked; do not use these fixtures as real customer or merchant records.
+## Run locally
 
-## Core Problem
+Install Docker Desktop with Compose, then run from the repository root.
 
-BolPay displays payment state for an order created before checkout. The local mock gateway and automated tests exercise this flow; a production gateway, operational controls, and real-world validation are not established by this repository. The UI is not a guarantee against fraud.
+~~~powershell
+docker compose up --build -d
+~~~
 
-## System Overview
+Open [BolPay](http://localhost:5173). Register a vendor using the local invite
+code from `.env` or the Compose default, 110825. The local demo displays the
+OTP on screen. Add menu items in the vendor board, open the printable QR card
+or copy its customer link, then place an order. Use the simulated checkout and
+return to the board to serve it with the customer's pickup code.
 
-BolPay provides:
-- **Token-based verification**: Short tokens (e.g., K72) for quick vendor checks
-- **Real-time dashboard**: WebSocket-powered live payment notifications
-- **Glance mode**: High-contrast simplified view for busy vendors
-- **Risk scoring prototype**: ML service integration for anomaly scoring
-- **Research mode**: Data collection for ML model training
-- **Incident logging**: Automatic escalation of unresolved expired orders
+~~~powershell
+docker compose ps
+docker compose logs -f backend mock-cashfree
+docker compose stop
+~~~
+
+The default Compose file publishes the frontend and backend on 127.0.0.1.
+The mock gateway, PostgreSQL and offline ML service are not published.
+A first build needs internet access for base images and dependencies.
 
 ## Architecture
 
-```mermaid
-graph TB
-    subgraph "Customer Side"
-        C[Customer] -->|Scans QR| QR[QR Code]
-        QR -->|Opens| VP[Vendor Page /v/{slug}]
-        VP -->|Taps Pay| BE[Backend API]
-    end
-    
-    subgraph "Backend - Spring Boot"
-        BE -->|Creates Order| PG[Payment Gateway]
-        BE -->|UPI Intent Link| VP
-        PG -->|Webhook| WH[Webhook Handler]
-        WH -->|Verifies| DB[(PostgreSQL)]
-        WH -->|Pushes Event| WS[WebSocket]
-    end
-    
-    subgraph "Vendor Side"
-        V[Vendor] -->|Logs In| BE
-        BE -->|OTP| V
-        V -->|Dashboard| VD[Vendor Dashboard]
-        WS -->|Live Updates| VD
-        VD -->|Quick Check| BE
-    end
-    
-    subgraph "ML Service - Flask"
-        BE -->|Score Order| ML[ML Service]
-        ML -->|Fraud Score| BE
-    end
-    
-    subgraph "Frontend - React"
-        VP -->|React + Vite| FE[Frontend]
-        VD -->|React + Vite| FE
-    end
-    
-    subgraph "Infrastructure"
-        DB
-        DC[Docker Compose]
-    end
-    
-    DC -->|Orchestrates| PG
-    DC -->|Orchestrates| BE
-    DC -->|Orchestrates| ML
-    DC -->|Orchestrates| FE
-    DC -->|Orchestrates| DB
-```
+- React and Vite render the customer menu, status, vendor board, QR poster and
+  local Fraud Lab. English and Hindi are available.
+- Spring Boot on Java 17 owns pricing, authentication, order transitions,
+  webhook verification, reconciliation and WebSocket notifications.
+- PostgreSQL 15 stores orders, OTP challenges, daily token allocation and
+  incidents. Flyway applies versioned migrations at startup.
+- Flask simulates Cashfree checkout and signed webhooks. The backend calls
+  the gateway outside order row locks.
+- The live score uses deterministic rules. The Python ML service remains an
+  offline experiment and is not evidence of real fraud detection accuracy.
+- WebSocket notifications trigger refreshes. Periodic polling provides a
+  fallback and the board warns when the live connection is unavailable.
 
-## Tech Stack
+## Trust and limitations
 
-- **Backend**: Java 17, Spring Boot 3, Spring Security, Spring Data JPA, PostgreSQL, Flyway migrations, WebSocket (STOMP)
-- **ML Service**: Python Flask microservice (scikit-learn, pandas, joblib)
-- **Frontend**: React + Vite + Tailwind
-- **Payment Gateway**: CashfreeGateway (test/sandbox) and MockGateway (default, demo mode)
-- **Infrastructure**: Docker Compose
+Menu totals come from the server. Custom amounts are labelled. Tokens are
+unique per vendor and Asia/Kolkata day. A random private pickup code is never
+spoken. Customer status requires a separate secret kept in the browser
+session. Payment and serving transitions use database locks. Late payments
+are marked for review, and dropped webhooks can be reconciled.
 
-## Data Model
+The local Fraud Lab runs actual simulated requests against the selected
+vendor's order. It is disabled in production and shared-demo mode. For a
+shared simulation use the override below. It disables exposed OTPs, lab
+controls and browser checkout. With OTP delivery mocked, new sign-in is not
+usable in that configuration.
 
-- **vendors**: Phone number, UPI ID, business name, slug, description, banner, menu items
-- **orders**: Status (PENDING/PAID/EXPIRED/LATE_PAID/FLAGGED), amount, order code, token, payment_session_id, gateway ref, timestamps, device/payer hashes, escalate_at
-- **webhook_events**: Event ID (unique for idempotency), order ID, gateway, payload, status
-- **fraud_flags**: Order ID, anomaly score, is_suspicious, reasons, model version
-- **otp_sessions**: Phone number, OTP code (SHA-256 hashed), expiry, usage tracking
-- **incident_log**: Order ID, vendor ID, incident type, description, resolved status
-- **research_session**: Vendor ID, label (honest/simulated_fake), start/end time, order counts
+~~~powershell
+docker compose -f docker-compose.yml -f docker-compose.shared.yml up --build -d
+~~~
 
-## Order Timers
+Do not expose the local defaults or mock credentials to the internet.
+See the [threat model](docs/threat-model.md), [limitations](docs/bolpay-limits.md)
+and [verification report](docs/recovery-verification.md).
 
-Configurable timers (via environment variables):
-- **slow-after**: 60 seconds - marks order as "slow" for vendor attention
-- **expire-after**: 150 seconds - order expires if unpaid
-- **escalate-after**: 240 seconds - unresolved expired orders escalate to incident log
+## Verification and demonstration
 
-## Project status
+~~~powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/run-all.ps1
+~~~
 
-This repository is a prototype under active verification. See [docs/PROGRESS.md](docs/PROGRESS.md), [docs/limitations.md](docs/limitations.md), [docs/attack-results.md](docs/attack-results.md), and [docs/deployment-prep.md](docs/deployment-prep.md) for verified status, deployment preparation, and gaps.
-
-## Setup Instructions
-
-### Prerequisites
-
-- Docker and Docker Compose installed
-- Java 17 (for local development)
-- Node.js 20 (for local development)
-- Python 3.11 (for local development)
-
-### Quick Start with Docker
-
-1. Clone the repository and navigate to the project directory:
-```bash
-cd bolpay
-```
-
-2. Copy the environment example file:
-```bash
-cp .env.example .env
-```
-
-3. Start all services with Docker Compose:
-```bash
-docker-compose up -d
-```
-
-4. The services will be available at:
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:8080
-- ML Service: http://localhost:5000
-- PostgreSQL: localhost:5432
-
-### Local Development
-
-#### Backend (Spring Boot)
-```bash
-cd backend
-mvn spring-boot:run
-```
-
-#### ML Service (Flask)
-```bash
-cd ml-service
-pip install -r requirements.txt
-python app.py
-```
-
-#### Frontend (React)
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-#### Database (PostgreSQL)
-The database is managed by Docker Compose. To start only the database:
-```bash
-docker-compose up -d postgres
-```
-
-## Environment Variables
-
-See `.env.example` for all available configuration options:
-
-- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`: Database credentials
-- `JWT_SECRET`: Secret key for JWT authentication (minimum 256 bits for production)
-- `PAYMENT_GATEWAY_TYPE`: `mock` (default) or `cashfree`
-- `CASHFREE_APP_ID`, `CASHFREE_APP_SECRET`: Cashfree credentials (if using Cashfree)
-- `ML_SERVICE_URL`: URL of the ML service
-- `CORS_ALLOWED_ORIGINS`: Allowed CORS origins
-
-## Database Migrations
-
-Flyway migrations are located in `backend/src/main/resources/db/migration/`. They run automatically on application startup.
-
-Current migrations:
-- `V1__Create_initial_tables.sql`: Creates vendors, orders, webhook_events, fraud_flags, and otp_sessions tables
-- `V2__Add_webhook_event_unique_index.sql`: Adds unique index on event_id for idempotency
-- `V3__Add_token_and_late_paid.sql`: Adds token, payment_session_id, escalate_at fields to orders, and LATE_PAID status
-- `V4__Create_incident_log.sql`: Creates incident_log table for unresolved expired orders
-- `V5__Create_research_session.sql`: Creates research_session table for data collection
-- `V6__Widen_otp_hash.sql`: Allows storage of SHA-256 OTP hashes
-- `V7__Persist_scans_and_unique_active_tokens.sql`: Persists scan sessions and enforces unique pending tokens per vendor
-
-## Project Structure
-
-```
-bolpay/
-├── backend/                 # Spring Boot backend
-│   ├── src/
-│   │   ├── main/
-│   │   │   ├── java/com/bolpay/
-│   │   │   └── resources/
-│   │   │       ├── application.properties
-│   │   │       └── db/migration/    # Flyway migrations
-│   │   └── test/
-│   ├── pom.xml
-│   └── Dockerfile
-├── ml-service/             # Flask ML service
-│   ├── app.py
-│   ├── requirements.txt
-│   ├── models/             # Trained models (gitignored)
-│   └── Dockerfile
-├── frontend/               # React frontend
-│   ├── src/
-│   │   ├── main.jsx
-│   │   ├── App.jsx
-│   │   └── index.css
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── tailwind.config.js
-│   └── Dockerfile
-├── docs/                   # Documentation
-├── mock-cashfree/          # Mock Cashfree payment gateway (Flask)
-│   ├── app.py
-│   ├── requirements.txt
-│   └── Dockerfile
-├── attack_suite/           # Security testing scripts
-│   └── attack_suite.py
-├── load_test/              # Load testing scripts
-│   └── load_test.py
-├── docker-compose.yml
-├── .env.example
-├── .gitignore
-└── README.md
-```
-
-## Security Features
-
-- **IDOR Prevention**: Vendor ID extracted from JWT, not request parameters
-- **OTP Hashing**: OTP codes stored as SHA-256 hashes, not plaintext
-- **CORS Tightening**: Specific allowed headers, no wildcards
-- **Security Headers**: CSP, X-Frame-Options, X-Content-Type-Options, etc.
-- **Rate Limiting**: 5 OTP/hour per phone, 20 orders/minute per IP
-- **WebSocket JWT Auth**: JWT verification before WebSocket connection
-- **Input Validation**: DTO validation on all endpoints
-- **Input Sanitization**: HTML entity escaping for user inputs
-- **Webhook Security**: Signature verification, timestamp validation, replay attack prevention
-
-## Testing
-
-### Attack Suite
-Run the security attack suite to test security controls:
-```bash
-cd attack_suite
-pip install requests
-python attack_suite.py
-```
-
-### Load Test
-Run load tests to measure performance:
-```bash
-cd load_test
-pip install requests
-python load_test.py
-```
-
-### ML Evaluation
-Generate synthetic data and evaluate ML models:
-```bash
-cd ml-service
-pip install -r requirements.txt
-python generate_synthetic_data.py
-python evaluate_model.py
-```
-
-## Limitations
-
-This is a demonstration system. Limitations include:
-- Mock payment gateway (not real money movement)
-- ML models trained on synthetic data (not production-grade)
-- No real-time fraud prevention (scoring only)
-- No multi-region deployment
-- No automated backups
-- No monitoring/alerting system
-- No audit trail for admin actions
-
-## Security Notes
-
-- No secrets are stored in the repository
-- All sensitive data uses environment variables
-- Device and payer identifiers are hashed before storage
-- Webhook signatures are verified
-- Idempotent webhook handling via unique event_id
-- Rate limiting on OTP and order creation
-- Input validation everywhere
-
-## License
-
-MIT
+The runner uses a disposable PostgreSQL database, local test settings and
+Playwright. It restores the normal backend settings in a finally block.
+See the [five-minute demo](docs/demo-script.md) and
+[screen gallery](docs/screenshots/README.md).
+CI results depend on the current GitHub Actions run.

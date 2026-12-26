@@ -1,34 +1,57 @@
 # Recovery and verification
 
-BolPay is a simulated payment and order matching prototype. Customers enter an amount and optional items, receive a token, and use the mock checkout. Vendors see confirmed payments in a service queue and mark orders served. Payment confirmation remains a separate state from fulfillment.
+## Scope
 
-## Five-minute local demo
+BolPay is a local simulated payment and order matching prototype. It binds
+server-priced menu orders to a mock payment, a vendor/day token and a private
+pickup code. It records one serve action. Cash orders are explicitly separate.
+See the [screen gallery](screenshots/README.md), [demo script](demo-script.md)
+and [threat model](threat-model.md).
 
-1. Start Docker Desktop and run `docker compose up --build -d` from the repository root.
-2. Open http://localhost:5173 and register a vendor using the configured local invite code and demo OTP.
-3. Open the vendor QR page in a second browser session. Enter items and an amount, then complete the simulated checkout.
-4. Return to the vendor board. Check the token, items and amount. Enable voice and use replay.
-5. Mark the order served. Refresh the board and confirm that it leaves the service queue while remaining in order history.
+## Evidence
 
-## Security and limitations
+Local verification on 2026-12-26 completed with 54 Java tests passing
+against PostgreSQL 15, four Python mock tests passing, and three Playwright
+tests passing across the lifecycle and responsive Fraud Lab suites.
+Frontend lint and production build passed. The empty-database smoke test
+applied all 12 Flyway migrations and verified API, checkout and proxy
+boundaries. Desktop and mobile screenshots were captured from the running
+application. The local full runner and GitHub CI are separate gates.
 
-Local Compose binds the frontend and backend to loopback. Demo OTP exposes codes to callers and is unsuitable for public deployment. The production profile rejects demo OTP. Mock checkout and its simulation controls are for local use only. Keep secrets outside source control. Review the existing [threat model](threat-model.md) before deployment.
+- Java tests run against PostgreSQL 15, including concurrent OTP consumption,
+  payment/expiry races, reconciliation and pickup checks.
+- Mock gateway unit tests cover event identity, replay and disabled controls.
+- Playwright exercises registration and login, customer checkout, live vendor
+  updates, voice, expiry, responsive layouts and the local Fraud Lab.
+- The screen gallery comes from the live application with synthetic records.
+- The clean-database smoke test verifies Flyway migrations and API startup.
 
-Live risk review uses the transparent timeout rule. The ML service remains an offline experiment. Scores are not proof of fraud, and simulated data does not establish real-world accuracy.
+The browser checks exposed a stale Fraud Lab status after a gateway callback
+and an invisible header button style. Regression checks and live screen
+review were used to verify the fixes. The smoke test also caught a
+lexicographic migration-version comparison, which now compares integers.
 
-## Evidence required for a 10
+The test runner is `tests/run-all.ps1`. It changes local settings during
+verification and restores the previous backend settings in a finally block.
+The browser test profile has higher IP request budgets for automation and
+cannot be used with production or shared-demo mode.
 
-| Area | Evidence required |
-| --- | --- |
-| Functionality | End-to-end payment, expiry, reconciliation and service queue tests |
-| Security | Auth, OTP abuse, webhook, secrets and CORS tests plus independent review |
-| Reliability | Real PostgreSQL concurrency and failure recovery tests |
-| Architecture | Documented boundaries and transaction behavior under load |
-| UX | Hindi and English mobile accessibility and vendor usability testing |
-| ML honesty | Reproducible offline evaluation and stated data limitations |
-| Tests | Fresh-clone CI with all integration and browser tests passing |
-| Documentation | Reproducible setup, threat model and demo verified by a new user |
-| Portfolio | Reproducible demo with evidence and limitations |
-| Deployment readiness | Reviewed configuration, monitoring, backup and recovery drills |
+## Accepted paper
 
-No area receives a 10 without the evidence above. Full Docker, PostgreSQL and browser verification must be run on a working Docker host.
+The accepted paper was not provided in this workspace. A line-by-line
+comparison remains unverified. The implementation adds menu pricing,
+private pickup codes, one-time serving, separate cash records, responsive
+screens and a local Fraud Lab. Check these additions and the mock-only
+limitations against the accepted paper before submission.
+
+## Remaining risks
+
+This prototype has no real settlement or SMS delivery. Mock gateway state
+is held in memory and is lost on a gateway restart. Local demo OTPs and
+checkout must never be exposed publicly. Shared-demo mode disables them and
+rejects incoming webhooks, so new sign-ins and checkout do not work there.
+Rate limits are process-local and shared IPs can affect one another.
+Browser speech and accessibility depend on the device and still need
+testing with real vendors. QR sticker swaps, dishonest vendors and external
+payments remain outside the system's protection. No production certification,
+real-world fraud accuracy or deployment readiness is claimed.
