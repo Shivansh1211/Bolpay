@@ -109,6 +109,8 @@ $mockControlKey = $composeConfig.services.backend.environment.MOCK_CONTROL_KEY
 Invoke-Checked 'docker' @('build', '-f', 'tests/e2e/Dockerfile', '-t', $playwrightImage, 'tests/e2e')
 Invoke-Checked 'docker' @('run', '--rm', '--network', 'bolpay_internal', '-e', 'API_URL=http://backend:8080', '-e', 'MOCK_URL=http://mock-cashfree:9000', '-e', 'FRONTEND_URL=http://frontend', '-e', "TEST_INVITE_CODE=$localTestInvite", '-e', "MOCK_CONTROL_KEY=$mockControlKey", '-e', 'PLAYWRIGHT_SCREENSHOT_DIR=/results', '-e', 'PLAYWRIGHT_METRICS_PATH=/results/latency.json', '-v', "${artifactMount}:/results", $playwrightImage, 'npx', 'playwright', 'test', 'vendor-flow.spec.js')
 Write-Host '== Responsive order flow and Fraud Lab =='
+$env:INVITE_CODE = $localTestInvite
+$env:DEMO_OTP = 'true'
 $env:EXPIRE_AFTER = '150'
 $env:EXPIRY_CHECK_MS = '30000'
 Invoke-Checked 'docker' @('compose', 'up', '-d', '--force-recreate', 'backend')
