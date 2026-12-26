@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import { LanguageSelect, useTranslation } from '../i18n';
+import AuthShowcase from '../components/AuthShowcase';
 
 const LoginPage = () => {
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -72,12 +73,13 @@ const LoginPage = () => {
     <div className="app-shell min-h-screen">
       <header className="app-header">
         <div className="app-header-inner">
-          <div className="flex items-center gap-3"><img src="/brand/bolpay-logo.svg" alt="" aria-hidden="true" className="h-11 w-auto" /><h1 className="sr-only">BolPay</h1></div>
+          <div className="flex items-center gap-3"><img src="/brand/bolpay-logo.svg?v=2" alt="" aria-hidden="true" className="h-11 w-auto" /><h1 className="sr-only">BolPay</h1></div>
           <LanguageSelect language={language} setLanguage={setLanguage} />
         </div>
       </header>
-      <main className="customer-width py-10">
-        <section className="panel" aria-labelledby="login-title">
+      <main className="auth-layout">
+        <section className="panel auth-panel" aria-labelledby="login-title">
+          <p className="eyebrow">{t('shopWorkspace')}</p>
           <h2 id="login-title" className="section-heading">{otpSent ? t('verifyPhone') : t('vendorLogin')}</h2>
           <p className="mb-6 text-text-secondary">{t('loginIntro')}</p>
           <form className="space-y-5" onSubmit={otpSent ? handleVerifyOtp : handleSendOtp}>
@@ -105,7 +107,7 @@ const LoginPage = () => {
           </form>
           {!otpSent && <p className="mt-6 text-center text-small">{t('newVendor')} <button type="button" onClick={() => navigate('/register')} className="min-h-target px-2 font-bold text-brand underline underline-offset-2">{t('register')}</button></p>}
         </section>
-        <p className="mt-6 text-center text-small text-text-secondary">{t('securityBadge')}</p>
+        <AuthShowcase language={language} />
       </main>
     </div>
   );

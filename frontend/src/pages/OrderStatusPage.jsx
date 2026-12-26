@@ -50,7 +50,7 @@ const OrderStatusPage = () => {
   if (error || !order) {
     return (
       <div className="app-shell min-h-screen">
-        <header className="app-header"><div className="app-header-inner"><img src="/brand/bolpay-logo.svg" alt="BolPay" className="h-11 w-auto" /><LanguageSelect language={language} setLanguage={setLanguage} /></div></header>
+        <header className="app-header"><div className="app-header-inner"><img src="/brand/bolpay-logo.svg?v=2" alt="BolPay" className="h-11 w-auto" /><LanguageSelect language={language} setLanguage={setLanguage} /></div></header>
         <main className="customer-width py-8"><div className="panel" role="alert"><h1 className="section-heading">{t('orderNotFound')}</h1><p>{t('statusError')}</p><button className="secondary-action mt-5 w-full" onClick={() => navigate(-1)}>{t('done')}</button></div></main>
       </div>
     );
@@ -64,7 +64,7 @@ const OrderStatusPage = () => {
     <div className="app-shell min-h-screen">
       <header className="app-header">
         <div className="app-header-inner">
-          <img src="/brand/bolpay-logo.svg" alt="BolPay" className="h-11 w-auto" />
+          <img src="/brand/bolpay-logo.svg?v=2" alt="BolPay" className="h-11 w-auto" />
           <LanguageSelect language={language} setLanguage={setLanguage} />
         </div>
       </header>

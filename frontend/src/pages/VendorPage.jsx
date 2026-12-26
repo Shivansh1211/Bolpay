@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { Store, UtensilsCrossed, ShieldCheck } from 'lucide-react';
 import { vendorAPI, orderAPI } from '../services/api';
 import Button from '../components/Button';
 import Input from '../components/Input';
@@ -150,7 +151,7 @@ const VendorPage = () => {
       <header className="app-header">
         <div className="app-header-inner">
           <div className="flex items-center gap-3">
-            <img src="/brand/bolpay-logo.svg" alt="" aria-hidden="true" className="h-11 w-auto" />
+            <img src="/brand/bolpay-logo.svg?v=2" alt="" aria-hidden="true" className="h-11 w-auto" />
             <h1 className="sr-only">BolPay</h1>
           </div>
           <div className="flex items-center gap-3">
@@ -162,24 +163,23 @@ const VendorPage = () => {
 
       <main className="customer-width py-8">
         {!order ? (
-          <section className="panel" aria-labelledby="payment-title">
-            <p className="field-label">{t('pay')}</p>
-            <h1 id="payment-title" className="section-heading">{vendor.businessName}</h1>
-            <p className="mb-1 font-semibold">{vendor.businessName}</p>
-            <p className="mb-6 text-small text-text-secondary">{t('upiId')}: {vendor.upiId || t('notSet')}</p>
+          <section className="panel customer-panel" aria-labelledby="payment-title">
+            <div className="customer-shop-heading"><span className="shop-avatar"><Store size={23} /></span>
+              <div><p className="eyebrow">{t('pay')}</p><h1 id="payment-title">{vendor.businessName}</h1></div></div>
+            {vendor.description && <p className="page-intro">{vendor.description}</p>}
 
             <form onSubmit={handleCreateOrder}>
               {(vendor.menu || []).length > 0 && (
                 <fieldset className="mb-4">
-                  <legend className="field-label">{t('menu')}</legend>
+                  <legend className="menu-legend"><UtensilsCrossed size={18} />{t('customerMenu')}</legend>
                   {!custom && vendor.menu.map(item => (
-                    <div key={item.id} className="flex items-center justify-between gap-3 border-b py-3">
-                      <span>{item.name} · ₹{item.price} {item.soldOut && t('soldOut')}</span>
-                      <div className="flex items-center gap-2">
-                        <button type="button" className="min-h-12 min-w-12 border" disabled={item.soldOut}
+                    <div key={item.id} className="menu-item">
+                      <div><strong>{item.name}</strong><p>₹{item.price} {item.soldOut && ' · ' + t('soldOut')}</p></div>
+                      <div className="quantity-control">
+                        <button type="button" disabled={item.soldOut}
                           aria-label={t('removeQuantity', { item: item.name })} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.max(0, (q[item.id] || 0) - 1) }))}>−</button>
                         <span>{quantities[item.id] || 0}</span>
-                        <button type="button" className="min-h-12 min-w-12 border" disabled={item.soldOut}
+                        <button type="button" disabled={item.soldOut}
                           aria-label={t('addQuantity', { item: item.name })} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.min(20, (q[item.id] || 0) + 1) }))}>+</button>
                       </div>
                     </div>
@@ -211,11 +211,12 @@ const VendorPage = () => {
               <textarea id="order-items" className="mb-3 w-full border p-3" maxLength={3000}
                 value={items} onChange={event => setItems(event.target.value)} />
               </>}
-              <p className="mb-5 text-small text-text-secondary">{t('saveAmount')}</p>
+              {(custom || !(vendor.menu || []).length) && <p className="mb-5 text-small text-text-secondary">{t('saveAmount')}</p>}
               {error === 'payment' && <p role="alert" className="mb-4 rounded-sm border-l-4 border-status-expired px-3 py-2">{t('paymentError')}</p>}
               <Button type="submit" variant="primary" size="lg" disabled={creating} loading={creating} className="w-full">
                 {creating ? t('creatingOrder') : t('payNow')}
               </Button>
+              <p className="secure-note"><ShieldCheck size={16} />{t('securePayment')}</p>
             </form>
           </section>
         ) : (

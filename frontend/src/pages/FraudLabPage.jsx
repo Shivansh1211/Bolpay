@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ShieldCheck, ArrowLeft } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../i18n';
 
@@ -20,9 +21,10 @@ export default function FraudLabPage() {
     } finally { setBusy(false); }
   };
   if (!board) return <main role="status">{t('loading')}</main>;
-  return <main className="app-shell min-h-screen"><div className="customer-width py-8">
-    <Link className="secondary-action" to="/vendor/dashboard">{t('vendorBoard')}</Link>
-    <h1 className="section-heading mt-5">{t('fraudLab')}</h1>
+  return <main className="app-shell min-h-screen"><div className="tool-layout py-8">
+    <Link className="secondary-action" to="/vendor/dashboard"><ArrowLeft size={17} />{t('vendorBoard')}</Link>
+    <div className="tool-heading"><span className="panel-icon"><ShieldCheck size={22} /></span>
+      <div><p className="eyebrow">{t('tools')}</p><h1>{t('fraudLab')}</h1></div></div>
     {!board.labEnabled ? <p role="alert">{t('labUnavailable')}</p> : <section className="panel space-y-4">
       <p>{t('labNotice')}</p>
       <label className="field-label">{t('labOrder')}

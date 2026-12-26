@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { LayoutGrid, UtensilsCrossed, Banknote, BarChart3, Activity, History, QrCode,
+  ShieldCheck, Volume2, LogOut, Radio, BellRing, Clock3, Search, Store, CheckCheck,
+  ArrowUpRight } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
 import { connectWebSocket, disconnectWebSocket } from '../services/websocket';
 import api, { vendorAPI } from '../services/api';
@@ -40,7 +43,7 @@ function ServeCard({ order, language, t, refresh }) {
     <p className="my-2 text-xl font-bold">{(order.items || []).join(' · ') || t('customAmount')}</p>
     <p className="mb-3">{t('pickupCode')}: <strong className="text-xl">{order.pickupCode || '—'}</strong></p>
     <div className="flex flex-wrap gap-3">
-      <button type="button" className="secondary-action" onClick={() => announce(order, language)}>{t('replay')}</button>
+      <button type="button" className="secondary-action" onClick={() => announce(order, language)}><Volume2 size={16} />{t('replay')}</button>
     </div>
     <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={serve}>
       {order.pickupCode && <label className="flex-1">{t('customerCode')}
@@ -69,7 +72,6 @@ function MenuEditor({ t }) {
     } catch { setMessage(t('paymentError')); }
   };
   return <section className="panel my-4">
-    <h2 className="section-heading">{t('menu')}</h2>
     {menu?.map((item, index) => <div key={item.id} className="mb-3 flex flex-wrap items-end gap-3 border-b pb-3">
       <label className="flex-1">{t('itemName')}<input className="field-input w-full" value={item.name}
         onChange={e => update(index, 'name', e.target.value)} /></label>
@@ -101,7 +103,6 @@ function CashForm({ user, t, refresh }) {
     } catch { setMessage(t('paymentError')); }
   };
   return <form className="panel my-4 space-y-3" onSubmit={submit}>
-    <h2 className="section-heading">{t('cashOrder')}</h2>
     <p>{t('cashNotice')}</p>
     <label>{t('customAmount')}<input className="field-input w-full" type="number" min="1" step="0.01"
       required value={amount} onChange={e => setAmount(e.target.value)} /></label>
@@ -152,66 +153,109 @@ export default function VendorDashboard() {
     catch { setQuick({ found: false }); }
   };
   if (loading || !user) return <main role="status">{t('loading')}</main>;
-  return <div className="app-shell min-h-screen">
-    <header className="app-header"><div className="app-header-inner flex flex-wrap gap-2">
-      <div className="flex items-center gap-3"><img src="/brand/bolpay-mark.svg" alt="" className="brand-mark" />
-        <div><h1 className="text-xl font-bold">BolPay</h1><p>{user.businessName}</p></div></div>
-      <div className="flex flex-wrap items-center gap-2">
-        <LanguageSelect language={language} setLanguage={setLanguage} />
-        <button className="secondary-action" aria-pressed={voice} onClick={() => {
-          localStorage.setItem('voiceAnnouncements', String(!voice)); setVoice(!voice);
-        }}>{t('voiceShort')} {voice ? t('on') : t('off')}</button>
-        <button className="secondary-action" onClick={() => { logout(); navigate('/login'); }}>{t('logout')}</button>
-      </div>
-    </div></header>
-    <main className="page-width py-6">
-      {(!live || failed) && <p role="status" className="mb-4 border-2 border-brand p-3">{t('offline')}</p>}
-      <nav className="mb-5 flex flex-wrap gap-2" aria-label={t('vendorBoard')}>
-        {['board', 'menu', 'cashOrder', 'summary', 'activity', 'history'].map(tab => <button key={tab}
-          className={view === tab ? 'primary-action' : 'secondary-action'} onClick={() => {
-            setView(tab);
-            if (tab === 'activity') api.get('/api/vendor/activity').then(r => setActivity(r.data)).catch(() => setActivity(null));
-          }}>{t(tab)}</button>)}
-        <Link className="secondary-action" to="/vendor/qr">{t('printQr')}</Link>
-        {board?.labEnabled && <Link className="secondary-action" to="/vendor/fraud-lab">{t('fraudLab')}</Link>}
+  const tabs = [
+    ['board', LayoutGrid], ['menu', UtensilsCrossed], ['cashOrder', Banknote],
+    ['summary', BarChart3], ['activity', Activity], ['history', History],
+  ];
+  const selectView = tab => {
+    setView(tab);
+    if (tab === 'activity') api.get('/api/vendor/activity').then(r => setActivity(r.data)).catch(() => setActivity(null));
+  };
+  const served = (board?.allOrders || []).filter(o => o.servedAt && o.status === 'PAID'
+    && o.tokenDate === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
+
+  return <div className="app-shell workspace-shell">
+    <aside className="workspace-sidebar">
+      <div className="workspace-brand"><img src="/brand/bolpay-mark.svg?v=2" alt="" className="brand-mark" />
+        <div><h2>BolPay</h2><span>{t('shopWorkspace')}</span></div></div>
+      <div className="sidebar-label">{t('operations')}</div>
+      <nav className="workspace-nav" aria-label={t('vendorBoard')}>
+        {tabs.map(([tab, Icon]) => <button key={tab} className={'nav-item' + (view === tab ? ' is-active' : '')}
+          aria-current={view === tab ? 'page' : undefined} onClick={() => selectView(tab)}>
+          <Icon size={19} aria-hidden="true" /><span>{t(tab)}</span></button>)}
       </nav>
-      {view === 'board' && <>
-        <section aria-labelledby="serve-title"><h2 id="serve-title" className="section-heading">{t('serveNow')}</h2>
-          {!board?.serviceQueue?.length && <p className="mb-5">{t('noRecentPayments')}</p>}
-          {(board?.serviceQueue || []).map(order => <ServeCard key={order.id} {...{ order, language, t, refresh }} />)}
-        </section>
-        {!!board?.allOrders?.some(o => o.status === 'LATE_PAID') && <section className="panel mb-4 border-l-8 border-brand">
-          <h2 className="section-heading">{t('latePayment')}</h2>
-          {board.allOrders.filter(o => o.status === 'LATE_PAID').map(o => <p key={o.id} data-testid={`all-order-${o.id}`}>{o.token} · ₹{o.amount} · {t('latePayment')}</p>)}
+      <div className="sidebar-tools"><div className="sidebar-label">{t('tools')}</div>
+        <nav className="workspace-nav" aria-label={t('tools')}>
+          <Link className="nav-item" to="/vendor/qr"><QrCode size={19} aria-hidden="true" /><span>{t('printQr')}</span><ArrowUpRight className="nav-arrow" size={15} /></Link>
+          {board?.labEnabled && <Link className="nav-item" to="/vendor/fraud-lab"><ShieldCheck size={19} aria-hidden="true" /><span>{t('fraudLab')}</span><ArrowUpRight className="nav-arrow" size={15} /></Link>}
+        </nav>
+      </div>
+      <div className="sidebar-account"><span className="shop-avatar"><Store size={20} /></span>
+        <div className="min-w-0"><strong>{user.businessName}</strong><span>{t('vendorBoard')}</span></div>
+        <button className="icon-button" aria-label={t('logout')} title={t('logout')} onClick={() => { logout(); navigate('/login'); }}><LogOut size={18} /></button>
+      </div>
+    </aside>
+    <div className="workspace-content">
+      <header className="workspace-topbar">
+        <div className="workspace-breadcrumb"><span>{t('vendorBoard')}</span><span aria-hidden="true">/</span><strong>{t(view)}</strong></div>
+        <div className="workspace-controls"><LanguageSelect language={language} setLanguage={setLanguage} />
+          <button className="secondary-action voice-control" aria-pressed={voice} onClick={() => {
+            localStorage.setItem('voiceAnnouncements', String(!voice)); setVoice(!voice);
+          }}><Volume2 size={17} />{t('voiceShort')} {voice ? t('on') : t('off')}</button>
+          <button className="icon-button mobile-logout" aria-label={t('logout')} onClick={() => { logout(); navigate('/login'); }}><LogOut size={18} /></button>
+        </div>
+      </header>
+      <main className="workspace-main">
+        <div className="workspace-heading"><div><p className="eyebrow">{user.businessName}</p>
+          <h1>{view === 'board' ? t('liveBoard') : t(view)}</h1>
+          {view === 'board' && <p className="page-intro">{t('boardIntro')}</p>}
+          {view === 'menu' && <p className="page-intro">{t('menuIntro')}</p>}
+          {view === 'summary' && <p className="page-intro">{t('summaryIntro')}</p>}
+        </div>
+        {view === 'board' && <span className={'connection-pill' + ((!live || failed) ? ' is-offline' : '')}>
+          <span className="status-dot" />{live && !failed ? t('live') : t('waiting')}</span>}
+        </div>
+        {(!live || failed) && <p role="status" className="offline-notice">{t('offline')}</p>}
+        {view === 'board' && <>
+          <div className="board-layout">
+            <section className="panel serve-panel" aria-labelledby="serve-title">
+              <div className="panel-heading"><span className="panel-icon"><BellRing size={20} /></span>
+                <div><h2 id="serve-title" className="section-heading">{t('serveNow')}</h2></div>
+                <span className="count-badge">{board?.serviceQueue?.length || 0}</span></div>
+              {!board?.serviceQueue?.length && <div className="empty-state">
+                <span className="empty-icon"><Radio size={25} /></span><strong>{t('noRecentPayments')}</strong><p>{t('queueEmpty')}</p></div>}
+              {(board?.serviceQueue || []).map(order => <ServeCard key={order.id} {...{ order, language, t, refresh }} />)}
+            </section>
+            <div className="board-side">
+              <section className="panel"><div className="panel-heading"><span className="panel-icon amber"><Clock3 size={19} /></span>
+                <h2 className="section-heading">{t('waiting')}</h2><span className="count-badge">{board?.waitingOrders?.length || 0}</span></div>
+                {(board?.waitingOrders || []).map(o => <p className="queue-waiting border-b py-3" key={o.id} data-testid={'pending-order-' + o.id}>
+                  <strong>{o.token}</strong> · {(o.items || []).join(', ')} · ₹{o.amount} · {t('waiting')}</p>)}
+                {!board?.waitingOrders?.length && <p className="muted-copy">{t('waitingEmpty')}</p>}
+              </section>
+              <section className="panel"><div className="panel-heading"><span className="panel-icon"><CheckCheck size={19} /></span>
+                <h2 className="section-heading">{t('servedToday')}</h2><span className="count-badge">{served.length}</span></div>
+                {served.length ? served.map(o => <p key={o.id}>{o.token} · ₹{o.amount} · {t('served')}</p>)
+                  : <p className="muted-copy">{t('servedEmpty')}</p>}
+              </section>
+            </div>
+          </div>
+          {!!board?.allOrders?.some(o => o.status === 'LATE_PAID') && <section className="panel late-panel">
+            <h2 className="section-heading">{t('latePayment')}</h2>
+            {board.allOrders.filter(o => o.status === 'LATE_PAID').map(o => <p key={o.id} data-testid={'all-order-' + o.id}>{o.token} · ₹{o.amount} · {t('latePayment')}</p>)}
+          </section>}
+          <section className="panel quick-panel"><div className="panel-heading"><span className="panel-icon"><Search size={19} /></span>
+            <h2 className="section-heading">{t('quickCheck')}</h2></div>
+            <form onSubmit={check} className="flex flex-wrap items-end gap-3">
+              <label className="flex-1">{t('enterToken')}<input className="field-input w-full" value={query} onChange={e => setQuery(e.target.value)} required /></label>
+              <button className="primary-action">{t('check')}</button>
+            </form>{quick && <p data-testid="quick-check-result" role="status">{quick.found
+              ? (quick.token || '') + ' · ' + t('orderId') + ': ' + quick.orderCode + ' · ₹' + quick.amount + ' · ' + quick.status : t('notFound')}</p>}
+          </section>
+        </>}
+        {view === 'menu' && <MenuEditor t={t} />}
+        {view === 'cashOrder' && <CashForm {...{ user, t, refresh }} />}
+        {view === 'summary' && <section className="panel summary-grid">
+          <div><span className="field-label">{t('verifiedPayments')}</span><strong>₹{board?.daySummary?.verifiedAmount || 0}</strong><p>{board?.daySummary?.verifiedCount || 0}</p></div>
+          <div><span className="field-label">{t('cashOrder')}</span><strong>₹{board?.daySummary?.cashAmount || 0}</strong><p>{board?.daySummary?.cashCount || 0}</p></div>
         </section>}
-        <section className="panel mb-4"><h2 className="section-heading">{t('waiting')}</h2>
-          {(board?.waitingOrders || []).map(o => <p className="queue-waiting border-b py-3" key={o.id} data-testid={`pending-order-${o.id}`}>
-            <strong>{o.token}</strong> · {(o.items || []).join(', ')} · ₹{o.amount} · {t('waiting')}</p>)}
-          {!board?.waitingOrders?.length && <p>{t('noActivePayments')}</p>}
-        </section>
-        <section className="panel mb-4"><h2 className="section-heading">{t('servedToday')}</h2>
-          {(board?.allOrders || []).filter(o => o.servedAt && o.status === 'PAID'
-            && o.tokenDate === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()))
-            .map(o => <p key={o.id}>{o.token} · ₹{o.amount} · {t('served')}</p>)}
-        </section>
-        <section className="panel"><form onSubmit={check} className="flex flex-wrap items-end gap-3">
-          <label className="flex-1">{t('enterToken')}<input className="field-input w-full" value={query} onChange={e => setQuery(e.target.value)} required /></label>
-          <button className="secondary-action">{t('check')}</button>
-        </form>{quick && <p data-testid="quick-check-result" role="status">{quick.found
-          ? `${quick.token || ''} · ${t('orderId')}: ${quick.orderCode} · ₹${quick.amount} · ${quick.status}` : t('notFound')}</p>}</section>
-      </>}
-      {view === 'menu' && <MenuEditor t={t} />}
-      {view === 'cashOrder' && <CashForm {...{ user, t, refresh }} />}
-      {view === 'summary' && <section className="panel"><h2 className="section-heading">{t('summary')}</h2>
-        <p>{t('verifiedPayments')}: {board?.daySummary?.verifiedCount || 0} · ₹{board?.daySummary?.verifiedAmount || 0}</p>
-        <p>{t('cashOrder')}: {board?.daySummary?.cashCount || 0} · ₹{board?.daySummary?.cashAmount || 0}</p>
-      </section>}
-      {view === 'activity' && <section className="panel"><h2 className="section-heading">{t('activity')}</h2>
-        <p>{t('recentScans')}: <span data-testid="scan-count">{activity?.scansLast10Minutes ?? '—'}</span></p></section>}
-      {view === 'history' && <section className="panel"><h2 className="section-heading">{t('history')}</h2>
-        {(board?.allOrders || []).map(o => <p key={o.id} className={`history-order history-order--${o.status.toLowerCase()}`} data-testid={`all-order-${o.id}`}>
-          {o.token} · ₹{o.amount} · {o.status === 'EXPIRED' ? t('expired') : o.status === 'LATE_PAID' ? t('latePayment') : o.status}</p>)}
-      </section>}
-    </main>
+        {view === 'activity' && <section className="panel">
+          <p>{t('recentScans')}: <span data-testid="scan-count">{activity?.scansLast10Minutes ?? '—'}</span></p></section>}
+        {view === 'history' && <section className="panel">
+          {(board?.allOrders || []).map(o => <p key={o.id} className={'history-order history-order--' + o.status.toLowerCase()} data-testid={'all-order-' + o.id}>
+            {o.token} · ₹{o.amount} · {o.status === 'EXPIRED' ? t('expired') : o.status === 'LATE_PAID' ? t('latePayment') : o.status}</p>)}
+        </section>}
+      </main>
+    </div>
   </div>;
 }

@@ -11,7 +11,7 @@ const Button = ({
   ...props 
 }) => {
   const { t } = useTranslation();
-  const baseStyles = 'font-semibold rounded-sm min-h-target transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2';
+  const baseStyles = 'font-semibold rounded-lg min-h-target transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2';
   
   const variants = {
     primary: 'bg-brand text-white hover:bg-brand-dark focus:ring-brand disabled:opacity-50 disabled:cursor-not-allowed',

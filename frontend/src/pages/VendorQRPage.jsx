@@ -35,7 +35,7 @@ const VendorQRPage = () => {
   if (!vendor) {
     return (
       <div className="app-shell min-h-screen">
-        <header className="app-header"><div className="app-header-inner"><img src="/brand/bolpay-mark.svg" alt="" aria-hidden="true" className="brand-mark" /><span className="text-lg font-bold">{t('brand')}</span><LanguageSelect language={language} setLanguage={setLanguage} /></div></header>
+        <header className="app-header"><div className="app-header-inner"><img src="/brand/bolpay-mark.svg?v=2" alt="" aria-hidden="true" className="brand-mark" /><span className="text-lg font-bold">{t('brand')}</span><LanguageSelect language={language} setLanguage={setLanguage} /></div></header>
         <main className="customer-width py-8">{loadFailed ? <p role="alert">{t('vendorNotFound')}</p> : <p role="status">{t('loading')}</p>}</main>
       </div>
     );
@@ -48,7 +48,7 @@ const VendorQRPage = () => {
       <header className="app-header no-print">
         <div className="app-header-inner">
           <div className="flex items-center gap-3">
-            <img src="/brand/bolpay-mark.svg" alt="" aria-hidden="true" className="brand-mark" />
+            <img src="/brand/bolpay-mark.svg?v=2" alt="" aria-hidden="true" className="brand-mark" />
             <span className="text-lg font-bold">{t('brand')}</span>
           </div>
           <LanguageSelect language={language} setLanguage={setLanguage} />
@@ -57,7 +57,7 @@ const VendorQRPage = () => {
 
       <main className="customer-width py-6">
         <article className="qr-print-card">
-          <img src="/brand/bolpay-mark.svg" alt="BolPay" className="brand-mark mx-auto" />
+          <img src="/brand/bolpay-mark.svg?v=2" alt="BolPay" className="brand-mark mx-auto" />
           <h1 className="section-heading mt-4">{vendor.businessName}</h1>
           <p className="text-small text-text-secondary">{t('upiId')}: {vendor.upiId || t('notSet')}</p>
           <QRCode

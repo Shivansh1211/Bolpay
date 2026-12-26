@@ -9,12 +9,12 @@ export default {
       colors: {
         // Brand colours
         brand: {
-          DEFAULT: '#4A1D1F',
-          light: '#FFF8EC',
-          dark: '#351416',
+          DEFAULT: '#154c3d',
+          light: '#dceee3',
+          dark: '#103a30',
         },
-        secondary: '#FFF8EC',
-        accent: '#006B73',
+        secondary: '#e5efe3',
+        accent: '#176852',
         
         // Status colours
         status: {
@@ -27,8 +27,8 @@ export default {
         
         // Text colours
         text: {
-          primary: '#4A1D1F',
-          secondary: '#514D46',
+          primary: '#192c25',
+          secondary: '#53665c',
         },
         
         // Background colours
@@ -38,7 +38,7 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Noto Sans', 'Noto Sans Devanagari', 'system-ui', 'sans-serif'],
+        sans: ['Manrope Variable', 'Noto Sans Devanagari', 'system-ui', 'sans-serif'],
       },
       fontSize: {
         'h1': ['32px', { lineHeight: '40px', fontWeight: '700' }],

@@ -87,9 +87,10 @@ const RegisterPage = () => {
 
   return (
     <div className="app-shell min-h-screen">
-      <header className="app-header"><div className="app-header-inner"><div className="flex items-center gap-3"><img src="/brand/bolpay-logo.svg" alt="" aria-hidden="true" className="h-11 w-auto" /><h1 className="sr-only">BolPay</h1></div><LanguageSelect language={language} setLanguage={setLanguage} /></div></header>
-      <main className="customer-width py-8">
-        <section className="panel" aria-labelledby="register-title">
+      <header className="app-header"><div className="app-header-inner"><div className="flex items-center gap-3"><img src="/brand/bolpay-logo.svg?v=2" alt="" aria-hidden="true" className="h-11 w-auto" /><h1 className="sr-only">BolPay</h1></div><LanguageSelect language={language} setLanguage={setLanguage} /></div></header>
+      <main className="customer-width py-8 register-layout">
+        <section className="panel auth-panel" aria-labelledby="register-title">
+          <p className="eyebrow">{t('shopWorkspace')}</p>
           <h2 id="register-title" className="section-heading">{t('registerTitle')}</h2>
           <p className="mb-6 text-text-secondary">{t('registerIntro')}</p>
           <form className="space-y-5" onSubmit={handleSubmit}>

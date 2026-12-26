@@ -2,6 +2,13 @@ import { createContext, createElement, useContext, useEffect, useState } from 'r
 
 const messages = {
   en: {
+    workspace: 'Workspace', operations: 'Operations', tools: 'Tools', liveBoard: 'Live order board',
+    boardIntro: 'Track verified payments and serve each order once.', live: 'Live updates',
+    queueEmpty: 'Verified orders will appear here when customers pay.',
+    waitingEmpty: 'Orders awaiting payment will appear here.', servedEmpty: 'Served orders will appear here.',
+    shopWorkspace: 'Shop workspace', menuIntro: 'Manage item names, prices and availability.',
+    summaryIntro: 'A breakdown of today’s recorded orders.', customerMenu: 'Choose your items',
+    customerIntro: 'Select items to create your order and pay securely.',
     voiceShort: 'Voice', addQuantity: 'Add {item}', removeQuantity: 'Remove {item}',
     labNotice: 'Local simulation. These requests change the selected test order where applicable.',
     labOrder: 'Test order', labSelect: 'Select an order', labUnavailable: 'Lab unavailable.',
@@ -56,6 +63,13 @@ const messages = {
     inviteCodeError: 'This registration needs a valid invite code. Check it with the person who invited you and try again.',
   },
   hi: {
+    workspace: 'कार्यस्थल', operations: 'संचालन', tools: 'टूल', liveBoard: 'लाइव ऑर्डर बोर्ड',
+    boardIntro: 'सत्यापित भुगतान देखें और हर ऑर्डर एक बार परोसें।', live: 'लाइव अपडेट',
+    queueEmpty: 'भुगतान होने पर सत्यापित ऑर्डर यहाँ दिखेंगे।',
+    waitingEmpty: 'भुगतान की प्रतीक्षा वाले ऑर्डर यहाँ दिखेंगे।', servedEmpty: 'परोसे गए ऑर्डर यहाँ दिखेंगे।',
+    shopWorkspace: 'दुकान कार्यस्थल', menuIntro: 'आइटम के नाम, कीमत और उपलब्धता बदलें।',
+    summaryIntro: 'आज के दर्ज ऑर्डर का विवरण।', customerMenu: 'आइटम चुनें',
+    customerIntro: 'ऑर्डर बनाने और भुगतान करने के लिए आइटम चुनें।',
     voiceShort: 'आवाज़', addQuantity: '{item} जोड़ें', removeQuantity: '{item} हटाएँ',
     labNotice: 'स्थानीय सिमुलेशन। ये अनुरोध चुने गए परीक्षण ऑर्डर को बदल सकते हैं।',
     labOrder: 'परीक्षण ऑर्डर', labSelect: 'ऑर्डर चुनें', labUnavailable: 'लैब उपलब्ध नहीं है।',
