@@ -6,6 +6,15 @@ function Invoke-Checked {
     if ($LASTEXITCODE -ne 0) { throw "$Command $($Arguments -join ' ') failed ($LASTEXITCODE)" }
 }
 
+function Wait-LocalBackend {
+    for ($attempt = 0; $attempt -lt 90; $attempt++) {
+        $health = docker exec bolpay-backend wget -q -O - -T 2 http://127.0.0.1:8080/health 2>$null
+        if ($LASTEXITCODE -eq 0 -and $health -match '"healthy"') { return }
+        Start-Sleep -Seconds 1
+    }
+    throw 'Backend did not become healthy.'
+}
+
 Write-Host '== Docker Compose configuration =='
 Invoke-Checked 'docker' @('compose', 'config', '--quiet')
 Write-Host 'PASS: docker compose config'
@@ -42,9 +51,11 @@ $previousExpiryCheck = $env:EXPIRY_CHECK_MS
 $previousCorsOrigins = $env:CORS_ALLOWED_ORIGINS
 $previousInviteCode = $env:INVITE_CODE
 $previousTestInviteCode = $env:TEST_INVITE_CODE
+$previousProfiles = $env:SPRING_PROFILES_ACTIVE
 $localTestInvite = 'local-' + [guid]::NewGuid().ToString('N')
 try {
 $env:DEMO_OTP = 'true'
+$env:SPRING_PROFILES_ACTIVE = 'local-test'
 $env:INVITE_CODE = $localTestInvite
 $env:TEST_INVITE_CODE = $localTestInvite
 $env:EXPIRE_AFTER = '5'
@@ -78,6 +89,8 @@ try {
 }
 
 Write-Host '== Docker/API smoke tests =='
+$mockTestPath = (Resolve-Path 'mock-cashfree/test_webhooks.py').Path.Replace('\', '/')
+Invoke-Checked 'docker' @('compose', 'run', '--rm', '--no-deps', '-v', "${mockTestPath}:/app/test_webhooks.py:ro", 'mock-cashfree', 'python', '-m', 'unittest', 'test_webhooks', '-v')
 $env:DEMO_OTP = 'true'
 $env:INVITE_CODE = $localTestInvite
 & "$PSScriptRoot/step1-smoke.ps1"
@@ -91,7 +104,13 @@ $artifactDirectory = Join-Path $PSScriptRoot 'artifacts'
 New-Item -ItemType Directory -Path $artifactDirectory -Force | Out-Null
 $artifactMount = (Resolve-Path $artifactDirectory).Path.Replace('\', '/')
 Invoke-Checked 'docker' @('build', '-f', 'tests/e2e/Dockerfile', '-t', $playwrightImage, 'tests/e2e')
-Invoke-Checked 'docker' @('run', '--rm', '--network', 'bolpay_internal', '-e', 'API_URL=http://backend:8080', '-e', 'MOCK_URL=http://mock-cashfree:9000', '-e', 'FRONTEND_URL=http://frontend', '-e', "TEST_INVITE_CODE=$localTestInvite", '-e', 'PLAYWRIGHT_SCREENSHOT_DIR=/results', '-e', 'PLAYWRIGHT_METRICS_PATH=/results/latency.json', '-v', "${artifactMount}:/results", $playwrightImage)
+Invoke-Checked 'docker' @('run', '--rm', '--network', 'bolpay_internal', '-e', 'API_URL=http://backend:8080', '-e', 'MOCK_URL=http://mock-cashfree:9000', '-e', 'FRONTEND_URL=http://frontend', '-e', "TEST_INVITE_CODE=$localTestInvite", '-e', 'PLAYWRIGHT_SCREENSHOT_DIR=/results', '-e', 'PLAYWRIGHT_METRICS_PATH=/results/latency.json', '-v', "${artifactMount}:/results", $playwrightImage, 'npx', 'playwright', 'test', 'vendor-flow.spec.js')
+Write-Host '== Responsive order flow and Fraud Lab =='
+$env:EXPIRE_AFTER = '150'
+$env:EXPIRY_CHECK_MS = '30000'
+Invoke-Checked 'docker' @('compose', 'up', '-d', '--force-recreate', 'backend')
+Wait-LocalBackend
+Invoke-Checked 'docker' @('run', '--rm', '--network', 'bolpay_internal', '-e', 'API_URL=http://backend:8080', '-e', 'MOCK_URL=http://mock-cashfree:9000', '-e', 'FRONTEND_URL=http://frontend', '-e', "TEST_INVITE_CODE=$localTestInvite", '-e', 'PLAYWRIGHT_SCREENSHOT_DIR=/results', '-v', "${artifactMount}:/results", $playwrightImage, 'npx', 'playwright', 'test', 'recovery-proof.spec.js')
 Write-Host 'PASS: Playwright customer flow, vendor live board, voice announcement, screenshots, and webhook latency samples'
 
 Write-Host '== Restore manual-test order expiry =='
@@ -118,6 +137,7 @@ Write-Host 'ALL TESTS PASSED.'
     $env:CORS_ALLOWED_ORIGINS = $previousCorsOrigins
     $env:INVITE_CODE = $previousInviteCode
     $env:TEST_INVITE_CODE = $previousTestInviteCode
+    $env:SPRING_PROFILES_ACTIVE = $previousProfiles
     # Restore the backend even when an earlier test throws.
     Invoke-Checked 'docker' @('compose', 'up', '-d', '--force-recreate', 'backend')
 }

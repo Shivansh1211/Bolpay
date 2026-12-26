@@ -20,7 +20,7 @@ api.interceptors.request.use((config) => {
 
 export const authAPI = {
   sendOtp: (phoneNumber) => api.post('/api/auth/send-otp', { phoneNumber }),
-  verifyOtp: (phoneNumber, otpCode) => api.post('/api/auth/verify-otp', { phoneNumber, otpCode }),
+  verifyOtp: (phoneNumber, otpCode, challengeId) => api.post('/api/auth/verify-otp', { phoneNumber, otpCode, challengeId }),
 };
 
 export const vendorAPI = {
@@ -38,7 +38,9 @@ export const vendorAPI = {
 export const orderAPI = {
   create: (data) => api.post('/api/orders/create', data),
   getByCode: (orderCode) => api.get(`/api/orders/${orderCode}`),
-  getStatus: (orderCode) => api.get(`/api/orders/${orderCode}/status`),
+  getStatus: (orderCode) => api.get(`/api/orders/${orderCode}/status`, {
+    headers: { 'X-Pickup-Key': sessionStorage.getItem(`bolpay_pickup_${orderCode}`) || '' }
+  }),
   getVendorOrders: (vendorId) => api.get(`/api/orders/vendor?vendorId=${vendorId}`),
   quickCheck: (orderCode) => api.get(`/api/orders/quick-check/${orderCode}`),
 };

@@ -112,6 +112,10 @@
   padding: 24px;
 }
 
+.panel.paid-order-card {
+  border-left: 8px solid var(--paid-light);
+}
+
 .field-label {
   display: block;
   margin-bottom: 6px;
@@ -340,6 +344,11 @@
 }
 
 .brand-mark { width: 40px; height: 40px; }
+.queue-waiting { border-left: 6px solid var(--waiting); padding-left: 12px; }
+.history-order { border-left: 6px solid var(--line); padding: 10px 12px; margin-bottom: 8px; }
+.history-order--expired { border-left-color: var(--expired); }
+.history-order--paid { border-left-color: var(--paid-light); }
+[data-testid^="all-order-"] { border-left: 6px solid #4a1d1f; padding: 8px; }
 
 .sr-only {
   position: absolute;

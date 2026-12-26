@@ -11,6 +11,7 @@ const RegisterPage = () => {
   const [error, setError] = useState('');
   const [otpRequested, setOtpRequested] = useState(false);
   const [otpCode, setOtpCode] = useState('');
+  const [challengeId, setChallengeId] = useState('');
   const [receivedOtp, setReceivedOtp] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const { user, login } = useAuth();
@@ -31,10 +32,11 @@ const RegisterPage = () => {
       if (!otpRequested) {
         const response = await authAPI.sendOtp(formData.phoneNumber);
         setReceivedOtp(response.data.otp || '');
+        setChallengeId(response.data.challengeId);
         setOtpRequested(true);
         return;
       }
-      const verified = await authAPI.verifyOtp(formData.phoneNumber, otpCode);
+      const verified = await authAPI.verifyOtp(formData.phoneNumber, otpCode, challengeId);
       const isNewUser = verified.data.isNewUser ?? verified.data.newUser ?? !verified.data.vendor;
       if (!isNewUser && verified.data.vendor) {
         login(verified.data);
@@ -43,7 +45,8 @@ const RegisterPage = () => {
       }
       try {
         const response = await vendorAPI.register({ ...formData, slug: formData.slug || null }, verified.data.token, inviteCode.trim());
-        login({ token: verified.data.token, vendor: response.data });
+        const { token, ...vendor } = response.data;
+        login({ token, vendor });
         navigate('/vendor/dashboard');
       } catch (registrationError) {
         const code = registrationError.response?.data?.code;
@@ -73,6 +76,7 @@ const RegisterPage = () => {
     try {
       const response = await authAPI.sendOtp(formData.phoneNumber);
       setReceivedOtp(response.data.otp || '');
+      setChallengeId(response.data.challengeId);
       setOtpCode('');
     } catch {
       setError('otpSendError');

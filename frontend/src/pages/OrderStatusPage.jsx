@@ -77,7 +77,9 @@ const OrderStatusPage = () => {
           </div>
 
           {state === 'late' && <div className="mb-5 border-l-4 border-brand px-3 py-2"><strong>{t('notConfirmedYet')}</strong><p className="mt-1">{t('waitOrAsk')}</p></div>}
-          {state === 'paid' && <p className="mb-4">{t('paymentConfirmed')}</p>}
+          {state === 'paid' && <p className="mb-4">{order.servedAt ? t('served') : t('paymentConfirmed')}</p>}
+          {state === 'paid' && !order.servedAt && order.pickupCode && <p className="mb-4 border p-3">
+            {t('pickupCode')}: <strong className="text-2xl">{order.pickupCode}</strong></p>}
 
           <span className="field-label">{t('amount')}</span>
           <p className="amount-value mb-5">₹{order.amount}</p>

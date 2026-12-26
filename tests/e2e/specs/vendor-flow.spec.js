@@ -20,7 +20,8 @@ const fakePhoneNumber = () => `900000${String(Math.floor(Math.random() * 10_000)
 test.beforeAll(async () => {
   if (!apiUrl || !mockUrl || !frontendUrl || !inviteCode) throw new Error('Playwright service URLs or local test fixture were not configured.');
   api = await request.newContext({ baseURL: apiUrl });
-  mock = await request.newContext({ baseURL: mockUrl });
+  mock = await request.newContext({ baseURL: mockUrl,
+    extraHTTPHeaders: { 'X-Mock-Control-Key': process.env.MOCK_CONTROL_KEY || 'bolpay-local-control-only' } });
 
   const suffix = Math.random().toString(36).slice(2, 10);
   const phoneNumber = fakePhoneNumber();
@@ -29,11 +30,11 @@ test.beforeAll(async () => {
     if (!response.ok()) throw new Error('Test OTP request failed.');
     const body = await response.json();
     if (typeof body.otp !== 'string') throw new Error('Test OTP is unavailable; the runner must enable its local test-only OTP response.');
-    return body.otp;
+    return { otpCode: body.otp, challengeId: body.challengeId };
   };
 
   const registrationProof = await api.post('/api/auth/verify-otp', {
-    data: { phoneNumber, otpCode: await sendOtp() },
+    data: { phoneNumber, ...await sendOtp() },
   });
   if (!registrationProof.ok()) throw new Error('Test OTP verification for vendor registration failed.');
   const proof = await registrationProof.json();
@@ -51,7 +52,7 @@ test.beforeAll(async () => {
   vendor = await register.json();
 
   const loginResponse = await api.post('/api/auth/verify-otp', {
-    data: { phoneNumber, otpCode: await sendOtp() },
+    data: { phoneNumber, ...await sendOtp() },
   });
   if (!loginResponse.ok()) throw new Error('Test vendor login failed.');
   vendorAuth = await loginResponse.json();
@@ -235,7 +236,7 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   const dashboard = page;
   await dashboard.goto(`${frontendUrl}/vendor/dashboard`);
   await expect(dashboard.getByRole('heading', { name: 'BolPay' })).toBeVisible();
-  await expect(dashboard.getByTestId('scan-count')).toHaveText('0');
+  await expect(dashboard.getByRole('heading', { name: 'Serve now' })).toBeVisible();
   await dashboard.screenshot({ path: path.join(screenshotDir, '01-vendor-board-initial.png'), fullPage: true });
   await dashboard.getByRole('button', { name: 'Voice Off' }).click();
   await expect(dashboard.getByRole('button', { name: 'Voice On' })).toHaveAttribute('aria-pressed', 'true');
@@ -246,7 +247,9 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   await expect(dashboard.locator('canvas')).toBeVisible();
   await dashboard.screenshot({ path: path.join(screenshotDir, '00-vendor-qr-card.png'), fullPage: true });
   await dashboard.goto(`${frontendUrl}/vendor/dashboard`);
+  await dashboard.getByRole('button', { name: 'Activity' }).click();
   await expect(dashboard.getByTestId('scan-count')).toHaveText('0');
+  await dashboard.getByRole('button', { name: 'Board' }).click();
 
   const customer = await context.newPage();
   const scanResponsePromise = customer.waitForResponse((response) =>
@@ -257,10 +260,11 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   await expect(customer.getByRole('heading', { name: new RegExp(`ZZ-TEST-E2E-${vendor.slug.replace(/^e2e-/, '')}`) })).toBeVisible();
   await customer.screenshot({ path: path.join(screenshotDir, '02-customer-scan.png'), fullPage: true });
 
-  await expect(dashboard.getByTestId('scan-count')).toHaveText('1');
+  await dashboard.getByRole('button', { name: 'Activity' }).click();
   await expect(dashboard.getByTestId('scan-count')).toHaveText('1', { timeout: 8_000 });
-  await expect(dashboard.getByText('A customer just scanned this QR')).toBeVisible();
+  await expect(dashboard.getByText('Anonymous scans in the last 10 minutes')).toBeVisible();
   await dashboard.screenshot({ path: path.join(screenshotDir, '03-vendor-scanned-counter.png'), fullPage: true });
+  await dashboard.getByRole('button', { name: 'Board' }).click();
 
   await customer.getByLabel('Enter amount').fill('23.50');
   await customer.screenshot({ path: path.join(screenshotDir, '04-customer-amount.png'), fullPage: true });
@@ -278,7 +282,7 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   const pendingRow = dashboard.getByTestId(`pending-order-${primaryOrder.id}`);
   await expect(pendingRow).toBeVisible({ timeout: 8_000 });
   await expect(pendingRow.getByText('Waiting')).toBeVisible();
-  const amberBorder = await pendingRow.locator('.order-row').evaluate((element) => getComputedStyle(element).borderLeftColor);
+  const amberBorder = await pendingRow.evaluate((element) => getComputedStyle(element).borderLeftColor);
   expect(amberBorder).toBe('rgb(122, 69, 0)');
   await dashboard.addStyleTag({ content: '.order-token { visibility: hidden !important; }' });
   await dashboard.screenshot({ path: path.join(screenshotDir, '06-vendor-pending-amber.png'), fullPage: true });
@@ -293,13 +297,15 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   await checkout.screenshot({ path: path.join(screenshotDir, '07-mock-checkout.png'), fullPage: true });
   await checkout.getByText('Demo Controls ▼').click();
   const paidWebhookPromise = checkout.waitForResponse((response) =>
-    response.request().method() === 'POST' && response.url().endsWith('/webhook/send'));
+    response.request().method() === 'POST' && response.url().endsWith('/pay'));
   await checkout.getByRole('button', { name: /Pay Successfully/ }).click();
   const paidWebhookResponse = await paidWebhookPromise;
   if (!paidWebhookResponse.ok()) {
     throw new Error('Mock payment webhook was not accepted by the backend.');
   }
-  const paidStatusResponse = await api.get(`/api/orders/${primaryOrder.orderCode}/status`);
+  const paidStatusResponse = await api.get(`/api/orders/${primaryOrder.orderCode}/status`, {
+    headers: { 'X-Pickup-Key': primaryOrder.customerKey }
+  });
   if (!paidStatusResponse.ok() || (await paidStatusResponse.json()).status !== 'PAID') {
     throw new Error('Mock checkout did not result in a server-confirmed paid order.');
   }
@@ -318,7 +324,7 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   const paidRow = dashboard.getByTestId(`paid-order-${primaryOrder.id}`);
   await expect(paidRow).toBeVisible();
   await expect(paidRow.locator('.order-state--paid')).toBeVisible();
-  const greenBorder = await paidRow.locator('.order-row').evaluate((element) => getComputedStyle(element).borderLeftColor);
+  const greenBorder = await paidRow.evaluate((element) => getComputedStyle(element).borderLeftColor);
   expect(greenBorder).toBe('rgb(23, 128, 63)');
   await dashboard.addStyleTag({ content: '.order-token { visibility: hidden !important; }' });
   await dashboard.screenshot({ path: path.join(screenshotDir, '08-vendor-paid-green.png'), fullPage: true });
@@ -332,7 +338,7 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   await customer.goto(`${frontendUrl}/o/${primaryOrder.orderCode}`);
   const statusToken = customer.getByTestId('customer-token');
   await expect(statusToken).toBeVisible();
-  const statusTokenIsShortQueueCode = await statusToken.evaluate((element) => /^[A-Z][2-9]{2,3}$/.test(element.textContent.trim()));
+  const statusTokenIsShortQueueCode = await statusToken.evaluate((element) => /^T[0-9A-Z]{4}$/.test(element.textContent.trim()));
   expect(statusTokenIsShortQueueCode).toBe(true);
   await customer.screenshot({ path: path.join(screenshotDir, '09b-customer-order-id-and-token.png'), fullPage: true });
 
@@ -354,7 +360,9 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   await slowCheckout.getByRole('button', { name: /Slow Pay/ }).click();
   await expect(customer.getByRole('heading', { name: 'Late payment' })).toBeVisible({ timeout: 12_000 });
   await expect(dashboard.getByTestId(`all-order-${slowOrder.id}`).getByText('Late payment')).toBeVisible({ timeout: 12_000 });
-  const slowStatus = await api.get(`/api/orders/${slowOrder.orderCode}/status`);
+  const slowStatus = await api.get(`/api/orders/${slowOrder.orderCode}/status`, {
+    headers: { 'X-Pickup-Key': slowOrder.customerKey }
+  });
   if (!slowStatus.ok() || (await slowStatus.json()).status !== 'LATE_PAID') {
     throw new Error('Five-second mock slow payment did not produce the expected server-classified late payment under the five-second test expiry.');
   }
@@ -377,7 +385,7 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
       order.id, { timeout: 8_000 });
     samples.push(Math.max(0, Date.now() - Number(webhookResult.webhook_received_at_ms)));
   }
-  const friendlyAnnouncement = await dashboard.evaluate(() => window.__spokenUtterances.find((utterance) => utterance.text.startsWith('Good news.')));
+  const friendlyAnnouncement = await dashboard.evaluate(() => window.__spokenUtterances.find((utterance) => utterance.text.startsWith('Token ')));
   expect(friendlyAnnouncement.lang).toBe('en-IN');
   expect(friendlyAnnouncement.rate).toBeCloseTo(0.94, 2);
   expect(friendlyAnnouncement.pitch).toBeCloseTo(1.04, 2);
@@ -403,14 +411,15 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   await abandonedCheckout.getByText('Demo Controls ▼').click();
   let abandonWebhookRequests = 0;
   abandonedCheckout.on('request', (request) => {
-    if (request.url().endsWith('/webhook/send')) abandonWebhookRequests += 1;
+    if (request.url().endsWith('/pay')) abandonWebhookRequests += 1;
   });
   await abandonedCheckout.getByRole('button', { name: /Abandon/ }).click();
 
+  await dashboard.getByRole('button', { name: 'History' }).click();
   const expiredRow = dashboard.getByTestId(`all-order-${abandonedOrder.id}`);
   await expect(expiredRow.getByText('Expired')).toBeVisible({ timeout: 12_000 });
   expect(abandonWebhookRequests).toBe(0);
-  const redBorder = await expiredRow.locator('.order-row').evaluate((element) => getComputedStyle(element).borderLeftColor);
+  const redBorder = await expiredRow.evaluate((element) => getComputedStyle(element).borderLeftColor);
   expect(redBorder).toBe('rgb(74, 29, 31)');
   await dashboard.addStyleTag({ content: '.order-token { visibility: hidden !important; }' });
   await dashboard.screenshot({ path: path.join(screenshotDir, '10-vendor-abandoned-red.png'), fullPage: true });

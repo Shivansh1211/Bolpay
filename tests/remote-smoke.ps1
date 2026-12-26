@@ -109,7 +109,7 @@ Check 'Demo login is enabled for this smoke run (no OTP output)' { $demoReady }
 if ($demoReady) {
     try {
         $verified = Invoke-RestMethod -Method Post -Uri "$BackendUrl/api/auth/verify-otp" -ContentType 'application/json' `
-            -Body (@{ phoneNumber = $phone; otpCode = $otpProof } | ConvertTo-Json -Compress) -TimeoutSec 45
+            -Body (@{ phoneNumber = $phone; otpCode = $otpProof; challengeId = $otpResponse.challengeId } | ConvertTo-Json -Compress) -TimeoutSec 45
         $proofToken = [string]$verified.token
         $profile = @{
             phoneNumber = $phone; upiId = "demo.$slug@examplebank"; businessName = "ZZ-TEST-$slug"; slug = $slug
@@ -123,7 +123,7 @@ if ($demoReady) {
             -Body (@{ phoneNumber = $phone } | ConvertTo-Json -Compress) -TimeoutSec 45
         $loginOtpCode = [string]$loginOtpResponse.otp
         $login = Invoke-RestMethod -Method Post -Uri "$BackendUrl/api/auth/verify-otp" -ContentType 'application/json' `
-            -Body (@{ phoneNumber = $phone; otpCode = $loginOtpCode } | ConvertTo-Json -Compress) -TimeoutSec 45
+            -Body (@{ phoneNumber = $phone; otpCode = $loginOtpCode; challengeId = $loginOtpResponse.challengeId } | ConvertTo-Json -Compress) -TimeoutSec 45
         $jwt = [string]$login.token
     } catch { $vendor = $null }
 }

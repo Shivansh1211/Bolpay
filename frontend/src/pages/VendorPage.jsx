@@ -21,6 +21,8 @@ const VendorPage = () => {
   const [error, setError] = useState('');
   const [amount, setAmount] = useState('');
   const [items, setItems] = useState('');
+  const [quantities, setQuantities] = useState({});
+  const [custom, setCustom] = useState(false);
   const [order, setOrder] = useState(null);
   const [creating, setCreating] = useState(false);
   const [orderStatus, setOrderStatus] = useState(null);
@@ -65,14 +67,16 @@ const VendorPage = () => {
 
     const pollStatus = async () => {
       try {
-        const response = await fetch(`/api/orders/${order.orderCode}/status`);
+        const response = await fetch(`/api/orders/${order.orderCode}/status`, {
+          headers: { 'X-Pickup-Key': order.customerKey || '' }
+        });
         if (!response.ok) return false;
         const data = await response.json();
         setOrderStatus(data);
         if (data.expiresAt) {
           setTimeLeft(Math.max(0, Math.floor((new Date(data.expiresAt) - Date.now()) / 1000)));
         }
-        return data.status === 'PAID';
+        return Boolean(data.servedAt) || ['EXPIRED', 'LATE_PAID'].includes(data.status);
       } catch {
         return false;
       }
@@ -96,14 +100,18 @@ const VendorPage = () => {
 
   const handleCreateOrder = async (event) => {
     event.preventDefault();
-    if (!amount || creating) return;
+    const menuOrder = !custom && (vendor?.menu || []).length > 0;
+    const selected = Object.fromEntries(Object.entries(quantities).filter(([, count]) => count > 0));
+    if (creating || (menuOrder ? !Object.keys(selected).length : !amount)) return;
 
     setError('');
     setCreating(true);
     try {
       const deviceId = localStorage.getItem('bolpay_device_id');
-      const response = await orderAPI.create({ vendorSlug: slug, amount: parseFloat(amount), deviceId,
-        items: items.split('\n').map(item => item.trim()).filter(Boolean) });
+      const response = await orderAPI.create({ vendorSlug: slug, deviceId,
+        ...(menuOrder ? { menuQuantities: selected } : { amount: parseFloat(amount), customAmount: true,
+          items: items.split('\n').map(item => item.trim()).filter(Boolean) }) });
+      sessionStorage.setItem(`bolpay_pickup_${response.data.orderCode}`, response.data.customerKey);
       setOrder(response.data);
       setTimeLeft(Math.max(0, Math.floor((new Date(response.data.expiresAt) - Date.now()) / 1000)));
       window.setTimeout(() => openCheckout(response.data), 500);
@@ -161,6 +169,27 @@ const VendorPage = () => {
             <p className="mb-6 text-small text-text-secondary">{t('upiId')}: {vendor.upiId || t('notSet')}</p>
 
             <form onSubmit={handleCreateOrder}>
+              {(vendor.menu || []).length > 0 && (
+                <fieldset className="mb-4">
+                  <legend className="field-label">{t('menu')}</legend>
+                  {!custom && vendor.menu.map(item => (
+                    <div key={item.id} className="flex items-center justify-between gap-3 border-b py-3">
+                      <span>{item.name} · ₹{item.price} {item.soldOut && t('soldOut')}</span>
+                      <div className="flex items-center gap-2">
+                        <button type="button" className="min-h-12 min-w-12 border" disabled={item.soldOut}
+                          aria-label={`Remove ${item.name}`} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.max(0, (q[item.id] || 0) - 1) }))}>−</button>
+                        <span>{quantities[item.id] || 0}</span>
+                        <button type="button" className="min-h-12 min-w-12 border" disabled={item.soldOut}
+                          aria-label={`Add ${item.name}`} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.min(20, (q[item.id] || 0) + 1) }))}>+</button>
+                      </div>
+                    </div>
+                  ))}
+                  <label className="flex items-center gap-3 py-3"><input type="checkbox" checked={custom}
+                    onChange={e => setCustom(e.target.checked)} />{t('customAmount')}</label>
+                </fieldset>
+              )}
+              {(custom || (vendor.menu || []).length === 0) && <>
+              <p className="field-label">{t('customAmount')}</p>
               <div className="mb-3">
                 <Input
                   id="amount"
@@ -181,6 +210,7 @@ const VendorPage = () => {
               <label className="field-label" htmlFor="order-items">{t('orderItems')}</label>
               <textarea id="order-items" className="mb-3 w-full border p-3" maxLength={3000}
                 value={items} onChange={event => setItems(event.target.value)} />
+              </>}
               <p className="mb-5 text-small text-text-secondary">{t('saveAmount')}</p>
               {error === 'payment' && <p role="alert" className="mb-4 rounded-sm border-l-4 border-status-expired px-3 py-2">{t('paymentError')}</p>}
               <Button type="submit" variant="primary" size="lg" disabled={creating} loading={creating} className="w-full">
@@ -206,6 +236,10 @@ const VendorPage = () => {
                 <p className="mt-1">{t('waitOrAsk')}</p>
               </div>
             )}
+            {orderStatus?.pickupCode && state === 'paid' && (
+              <p className="my-4 border p-4" role="status">{t('pickupCode')}: <strong className="text-2xl">{orderStatus.pickupCode}</strong></p>
+            )}
+            {orderStatus?.servedAt && <p role="status" className="my-4 font-bold">{t('served')}</p>}
 
             <span className="field-label">{t('amount')}</span>
             <p className="amount-value mb-5">₹{order.amount}</p>

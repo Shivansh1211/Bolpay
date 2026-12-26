@@ -7,6 +7,7 @@ import { LanguageSelect, useTranslation } from '../i18n';
 const LoginPage = () => {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otpCode, setOtpCode] = useState('');
+  const [challengeId, setChallengeId] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [receivedOtp, setReceivedOtp] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,6 +23,7 @@ const LoginPage = () => {
     try {
       const response = await authAPI.sendOtp(phoneNumber);
       setReceivedOtp(response.data.otp || '');
+      setChallengeId(response.data.challengeId);
       setOtpSent(true);
     } catch {
       setError('otpSendError');
@@ -35,7 +37,7 @@ const LoginPage = () => {
     setError('');
     setLoading(true);
     try {
-      const response = await authAPI.verifyOtp(phoneNumber, otpCode);
+      const response = await authAPI.verifyOtp(phoneNumber, otpCode, challengeId);
       const isNewUser = response.data.isNewUser ?? response.data.newUser ?? !response.data.vendor;
       if (isNewUser || !response.data.vendor) {
         navigate('/register', { state: { phoneNumber } });
@@ -57,6 +59,7 @@ const LoginPage = () => {
     try {
       const response = await authAPI.sendOtp(phoneNumber);
       setReceivedOtp(response.data.otp || '');
+      setChallengeId(response.data.challengeId);
       setOtpCode('');
     } catch {
       setError('otpSendError');

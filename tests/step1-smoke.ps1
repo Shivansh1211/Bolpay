@@ -50,7 +50,7 @@ function New-SmokeVendorAndOrder {
     $phone = '900000' + (Get-Random -Minimum 0 -Maximum 10000).ToString('D4')
     $otpResponse = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/send-otp" -ContentType 'application/json' -Body (@{ phoneNumber = $phone } | ConvertTo-Json)
     if (-not $otpResponse.otp) { throw 'OTP was not returned; the test-only DEMO_OTP flag is required for this smoke test.' }
-    $auth = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/verify-otp" -ContentType 'application/json' -Body (@{ phoneNumber = $phone; otpCode = $otpResponse.otp } | ConvertTo-Json)
+    $auth = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/auth/verify-otp" -ContentType 'application/json' -Body (@{ phoneNumber = $phone; otpCode = $otpResponse.otp; challengeId = $otpResponse.challengeId } | ConvertTo-Json)
     $vendorBody = @{
         phoneNumber = $phone
         upiId = "demo.smoke.$suffix@examplebank"
@@ -64,7 +64,7 @@ function New-SmokeVendorAndOrder {
 
     $orderBody = @{ vendorSlug = $vendor.slug; amount = 60.00 } | ConvertTo-Json
     $order = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/orders/create" -ContentType 'application/json' -Body $orderBody
-    if (-not $order.token -or $order.token -notmatch '^[A-Z][0-9]{2,3}$') {
+    if (-not $order.token -or $order.token -notmatch '^T[0-9A-Z]{4}$') {
         throw "Order returned an invalid token: '$($order.token)'"
     }
     if (-not $order.paymentSessionId) { throw 'Order returned no payment_session_id.' }
@@ -94,7 +94,7 @@ try {
     Write-Host 'PASS: temporary PostgreSQL started with no persisted volume.'
 
     Invoke-CheckedDocker @(
-        'run', '-d', '--rm', '--name', $backendName, '--network', $network, '-p', '18080:8080',
+        'run', '-d', '--rm', '--name', $backendName, '--network', $network, '-p', '127.0.0.1:18080:8080',
         '-e', 'SPRING_DATASOURCE_URL=jdbc:postgresql://bolpay-step1-smoke-db:5432/bolpay_smoke',
         '-e', 'POSTGRES_USER=bolpay_smoke', '-e', 'SPRING_DATASOURCE_PASSWORD=bolpay_smoke_only',
         '-e', 'JWT_SECRET=local-step1-smoke-jwt-secret-only-not-for-deployment-12345678901234567890',
@@ -108,11 +108,11 @@ try {
     Wait-ForBackend $backendName
     Write-Host 'PASS: backend started with PAYMENT_GATEWAY=mock.'
 
-    $migrationState = docker exec $dbName psql -U bolpay_smoke -d bolpay_smoke -Atc "select count(*) || ':' || bool_and(success) || ':' || max(version) from flyway_schema_history where success"
-    if ($LASTEXITCODE -ne 0 -or $migrationState.Trim() -ne '8:true:8') {
-        throw "Expected eight successful migrations on the empty database; got '$($migrationState.Trim())'."
+    $migrationState = docker exec $dbName psql -U bolpay_smoke -d bolpay_smoke -Atc "select count(*) || ':' || bool_and(success) || ':' || max(cast(version as integer)) from flyway_schema_history where success"
+    if ($LASTEXITCODE -ne 0 -or $migrationState.Trim() -ne '12:true:12') {
+        throw "Expected twelve successful migrations on the empty database; got '$($migrationState.Trim())'."
     }
-    Write-Host 'PASS: Flyway applied V1-V8 successfully to an empty database.'
+    Write-Host 'PASS: Flyway applied V1-V12 successfully to an empty database.'
 
     $previousInvite = $env:INVITE_CODE
     $env:INVITE_CODE = $smokeInviteCode

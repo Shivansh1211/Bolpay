@@ -6,6 +6,7 @@ import VendorPage from './pages/VendorPage'
 import VendorDashboard from './pages/VendorDashboard'
 import OrderStatusPage from './pages/OrderStatusPage'
 import VendorQRPage from './pages/VendorQRPage'
+import FraudLabPage from './pages/FraudLabPage'
 import { LanguageProvider } from './i18n'
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
             <Route path="/o/:orderCode" element={<OrderStatusPage />} />
             <Route path="/vendor/dashboard" element={<VendorDashboard />} />
             <Route path="/vendor/qr" element={<VendorQRPage />} />
+            <Route path="/vendor/fraud-lab" element={<FraudLabPage />} />
           </Routes>
         </Router>
       </AuthProvider>
