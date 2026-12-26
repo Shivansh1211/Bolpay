@@ -18,6 +18,10 @@ CLIENT_SECRET = os.environ.get("CASHFREE_CLIENT_SECRET", "bolpay-mock-client-sec
 WEBHOOK_SECRET = os.environ.get("CASHFREE_WEBHOOK_SECRET", "bolpay-mock-webhook-secret")
 API_VERSION = "2025-01-01"
 ADMIN_PASSWORD = os.environ.get("MOCK_ADMIN_PASSWORD", "")
+CONTROL_KEY = os.environ.get("MOCK_CONTROL_KEY", "")
+LOCAL_CHECKOUT = os.environ.get("LOCAL_DEMO_CHECKOUT", "false").lower() == "true"
+if os.environ.get("BOLPAY_SHARED_DEMO", "false").lower() == "true" and LOCAL_CHECKOUT:
+    raise RuntimeError("Shared demos must disable local checkout")
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://backend:8080").rstrip("/")
 if not BACKEND_URL.startswith(("http://", "https://")):
     BACKEND_URL = "https://" + BACKEND_URL
@@ -357,7 +361,7 @@ CHECKOUT_HTML = """
                 scenario: scenarioType
             };
             
-            fetch('/webhook/send', {
+            fetch('/checkout/{{ payment_session_id }}/pay', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
@@ -441,6 +445,8 @@ def get_order(order_id):
 @app.route('/checkout/<payment_session_id>', methods=['GET'])
 def checkout(payment_session_id):
     """Mock checkout page"""
+    if not LOCAL_CHECKOUT:
+        return jsonify({'error': 'Local checkout disabled'}), 403
     # Find order by payment_session_id
     order = None
     for oid, odata in orders.items():
@@ -458,8 +464,27 @@ def checkout(payment_session_id):
 
 @app.route('/webhook/send', methods=['POST'])
 def send_webhook():
-    """Send webhook to BolPay backend"""
-    data = request.json
+    if not CONTROL_KEY or not hmac.compare_digest(request.headers.get('X-Mock-Control-Key', ''), CONTROL_KEY):
+        return jsonify({'error': 'Forbidden'}), 403
+    return emit_webhook(request.get_json(silent=True) or {})
+
+@app.route('/checkout/<session_id>/pay', methods=['POST'])
+def checkout_pay(session_id):
+    if not LOCAL_CHECKOUT:
+        return jsonify({'error': 'Local checkout disabled'}), 403
+    order = next((o for o in orders.values() if hmac.compare_digest(o['payment_session_id'], session_id)), None)
+    if order is None:
+        return jsonify({'error': 'Order not found'}), 404
+    # Browser checkout can only confirm the order bound to its session.
+    scenario = (request.get_json(silent=True) or {}).get('scenario', 'success')
+    if scenario not in ('success', 'failed', 'drop', 'slow'):
+        return jsonify({'error': 'Invalid checkout scenario'}), 400
+    return emit_webhook({'order_id': order['order_id'],
+                         'order_status': 'FAILED' if scenario == 'failed' else 'PAID',
+                         'scenario': scenario})
+
+def emit_webhook(data):
+    """Send a signed mock webhook to the backend."""
     order_id = data.get('order_id')
     scenario = data.get('scenario', 'success')
     
@@ -468,8 +493,9 @@ def send_webhook():
     
     order = orders[order_id]
     
-    # Update order status
-    order['order_status'] = data.get('order_status')
+    # Invalid signatures and mismatched amounts must not change gateway truth.
+    if scenario != 'forged' and data.get('order_amount', order['order_amount']) == order['order_amount']:
+        order['order_status'] = data.get('order_status')
     if scenario == 'drop':
         return jsonify({'status': 'webhook dropped'})
     
@@ -621,58 +647,32 @@ def mock_admin():
 @app.route('/admin/attack/<attack_type>', methods=['POST'])
 @require_admin
 def execute_attack(attack_type):
-    """Execute attack scenarios"""
-    data = request.json
+    """Send a valid event envelope with the requested fault."""
+    data = request.get_json(silent=True) or {}
     order_id = data.get('order_id')
-    
     if order_id not in orders:
         return jsonify({'error': 'Order not found'}), 404
-    
-    order = orders[order_id]
-    webhook_url = BACKEND_URL + '/api/webhook/payment'
-    
-    if attack_type == 'forged':
-        # Send with bad signature
-        payload = json.dumps({'order_code': order_id, 'amount': order['order_amount'], 'status': 'PAID'})
-        return send_to_backend(webhook_url, payload, 'bad_signature')
-    
-    elif attack_type == 'missing_headers':
-        # Send without signature/timestamp headers
-        payload = json.dumps({'order_code': order_id, 'amount': order['order_amount'], 'status': 'PAID'})
-        return send_to_backend(webhook_url, payload, None, headers={})
-    
-    elif attack_type == 'old_timestamp':
-        # Send with old timestamp
-        old_time = int(time.time()) - 600  # 10 minutes ago
-        payload = json.dumps({'order_code': order_id, 'amount': order['order_amount'], 'status': 'PAID'})
-        sig = generate_signature(old_time, payload)
-        return send_to_backend(webhook_url, payload, sig, timestamp=str(old_time))
-    
-    elif attack_type == 'duplicate':
-        # Send same webhook twice
-        payload = json.dumps({'order_code': order_id, 'amount': order['order_amount'], 'status': 'PAID'})
-        sig = generate_signature(int(time.time()), payload)
-        send_to_backend(webhook_url, payload, sig)
-        return send_to_backend(webhook_url, payload, sig)
-    
-    elif attack_type == 'wrong_amount':
-        # Send with wrong amount
-        payload = json.dumps({'order_code': order_id, 'amount': order['order_amount'] * 2, 'status': 'PAID'})
-        sig = generate_signature(int(time.time()), payload)
-        return send_to_backend(webhook_url, payload, sig)
-    
-    elif attack_type == 'late_payment':
-        # Mark order as expired first, then send payment
-        order['order_status'] = 'EXPIRED'
-        payload = json.dumps({'order_code': order_id, 'amount': order['order_amount'], 'status': 'PAID'})
-        sig = generate_signature(int(time.time()), payload)
-        return send_to_backend(webhook_url, payload, sig)
-    
-    elif attack_type == 'drop':
-        # Don't send webhook (test reconciliation)
+    if attack_type == 'drop':
         return jsonify({'status': 'webhook dropped', 'order_id': order_id})
-    
-    return jsonify({'status': 'attack executed'})
+    if attack_type not in ('forged', 'missing_headers', 'old_timestamp', 'duplicate', 'wrong_amount', 'late_payment'):
+        return jsonify({'error': 'Unknown attack'}), 400
+    order = orders[order_id]
+    timestamp = int(time.time()) - (600 if attack_type == 'old_timestamp' else 0)
+    payload = json.dumps({
+        'event_id': 'evt_' + uuid.uuid4().hex,
+        'order_code': order_id,
+        'amount': order['order_amount'] * (2 if attack_type == 'wrong_amount' else 1),
+        'status': 'PAID',
+        'gateway_ref': order['cf_order_id'],
+        'timestamp': timestamp,
+    })
+    signature = 'bad_signature' if attack_type == 'forged' else generate_signature(timestamp, payload)
+    headers = {'Content-Type': 'application/json'} if attack_type == 'missing_headers' else None
+    url = BACKEND_URL + '/api/webhook/payment'
+    if attack_type == 'duplicate':
+        send_to_backend(url, payload, signature, str(timestamp))
+    return send_to_backend(url, payload, signature, str(timestamp), headers=headers)
+
 
 def send_to_backend(url, payload, signature, timestamp=None, headers=None):
     """Helper to send webhook to backend"""

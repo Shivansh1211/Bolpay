@@ -1,0 +1,11 @@
+# Use with docker-compose.yml for a shared, read-only simulation.
+services:
+  backend:
+    environment:
+      BOLPAY_SHARED_DEMO: "true"
+      DEMO_OTP: "false"
+      FRAUD_LAB_ENABLED: "false"
+  mock-cashfree:
+    environment:
+      BOLPAY_SHARED_DEMO: "true"
+      LOCAL_DEMO_CHECKOUT: "false"

@@ -27,7 +27,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/bolpay
       SPRING_DATASOURCE_USERNAME: bolpay_user
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-bolpay_mock_dev_password}
-      SPRING_PROFILES_ACTIVE: dev
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       JWT_SECRET: ${JWT_SECRET:-bolpay-local-only-jwt-secret-change-before-deploy-64chars}
       PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-mock}
       CASHFREE_BASE_URL: ${CASHFREE_BASE_URL:-http://mock-cashfree:9000}
@@ -35,6 +35,9 @@ services:
       CASHFREE_CLIENT_SECRET: ${CASHFREE_CLIENT_SECRET:-bolpay-mock-client-secret}
       CASHFREE_WEBHOOK_SECRET: ${CASHFREE_WEBHOOK_SECRET:-bolpay-mock-webhook-secret}
       MOCK_ADMIN_PASSWORD: ${MOCK_ADMIN_PASSWORD:-}
+      MOCK_CONTROL_KEY: ${MOCK_CONTROL_KEY:-bolpay-local-control-only}
+      FRAUD_LAB_ENABLED: ${FRAUD_LAB_ENABLED:-true}
+      BOLPAY_SHARED_DEMO: ${BOLPAY_SHARED_DEMO:-false}
       DEMO_OTP: ${DEMO_OTP:-true}
       INVITE_CODE: ${INVITE_CODE:-110825}
       EXPIRE_AFTER: ${EXPIRE_AFTER:-150}
@@ -66,6 +69,9 @@ services:
       dockerfile: Dockerfile
     container_name: bolpay-mock-cashfree
     environment:
+      MOCK_CONTROL_KEY: ${MOCK_CONTROL_KEY:-bolpay-local-control-only}
+      LOCAL_DEMO_CHECKOUT: ${LOCAL_DEMO_CHECKOUT:-true}
+      BOLPAY_SHARED_DEMO: ${BOLPAY_SHARED_DEMO:-false}
       CASHFREE_CLIENT_ID: ${CASHFREE_CLIENT_ID:-bolpay-mock-client}
       CASHFREE_CLIENT_SECRET: ${CASHFREE_CLIENT_SECRET:-bolpay-mock-client-secret}
       CASHFREE_WEBHOOK_SECRET: ${CASHFREE_WEBHOOK_SECRET:-bolpay-mock-webhook-secret}
