@@ -76,6 +76,7 @@ $network = docker inspect --format '{{range $name,$cfg := .NetworkSettings.Netwo
 if ($LASTEXITCODE -ne 0 -or -not $network) { throw 'Could not find the running Compose internal network.' }
 $dbName = 'bolpay-step1-smoke-db'
 $backendName = 'bolpay-step1-smoke-backend'
+$gatewayConfig = (docker compose config --format json | ConvertFrom-Json).services.backend.environment
 $smokeInviteCode = if (-not [string]::IsNullOrWhiteSpace($env:INVITE_CODE)) { $env:INVITE_CODE } else { 'smoke-' + [guid]::NewGuid().ToString('N') }
 
 try {
@@ -99,8 +100,8 @@ try {
         '-e', 'POSTGRES_USER=bolpay_smoke', '-e', 'SPRING_DATASOURCE_PASSWORD=bolpay_smoke_only',
         '-e', 'JWT_SECRET=local-step1-smoke-jwt-secret-only-not-for-deployment-12345678901234567890',
         '-e', 'PAYMENT_GATEWAY=mock', '-e', 'CASHFREE_BASE_URL=http://mock-cashfree:9000',
-        '-e', 'CASHFREE_CLIENT_ID=bolpay-mock-client', '-e', 'CASHFREE_CLIENT_SECRET=bolpay-mock-client-secret',
-        '-e', 'CASHFREE_WEBHOOK_SECRET=bolpay-mock-webhook-secret',
+        '-e', "CASHFREE_CLIENT_ID=$($gatewayConfig.CASHFREE_CLIENT_ID)", '-e', "CASHFREE_CLIENT_SECRET=$($gatewayConfig.CASHFREE_CLIENT_SECRET)",
+        '-e', "CASHFREE_WEBHOOK_SECRET=$($gatewayConfig.CASHFREE_WEBHOOK_SECRET)" ,
         '-e', 'DEMO_OTP=true', '-e', "INVITE_CODE=$smokeInviteCode",
         'bolpay-backend'
     ) | Out-Null

@@ -75,6 +75,12 @@ public class AttackSuiteTest {
     @Autowired
     private ScanSessionService scanSessionService;
 
+    @org.springframework.beans.factory.annotation.Value("${cashfree.internal-url}")
+    private String mockGatewayUrl;
+
+    @org.springframework.beans.factory.annotation.Value("${MOCK_CONTROL_KEY:bolpay-local-control-only}")
+    private String mockControlKey;
+
     @LocalServerPort
     private int serverPort;
 
@@ -465,8 +471,8 @@ public class AttackSuiteTest {
         // Pay using the mock gateway's drop-webhook option: gateway state becomes PAID,
         // while BolPay receives no webhook.
         HttpHeaders control = new HttpHeaders();
-        control.set("X-Mock-Control-Key", "bolpay-local-control-only");
-        Map<String, Object> dropped = restTemplate.exchange("http://mock-cashfree:9000/webhook/send",
+        control.set("X-Mock-Control-Key", mockControlKey);
+        Map<String, Object> dropped = restTemplate.exchange(mockGatewayUrl + "/webhook/send",
                 org.springframework.http.HttpMethod.POST, new HttpEntity<>(Map.of("order_id", order.getOrderCode(),
                         "scenario", "drop", "order_status", "PAID", "order_amount", order.getAmount()), control),
                 Map.class).getBody();

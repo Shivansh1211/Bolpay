@@ -39,6 +39,8 @@ jobs:
       SPRING_DATASOURCE_PASSWORD: ci-only-password
       SPRING_PROFILES_ACTIVE: dev
       PAYMENT_GATEWAY: mock
+      CASHFREE_BASE_URL: http://127.0.0.1:9000
+      MOCK_CONTROL_KEY: ci-local-control-only
       OTP_RETURN_TO_CLIENT: 'false'
       INVITE_CODE: ''
     steps:
@@ -57,9 +59,21 @@ jobs:
             echo "::add-mask::$value"
             printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
           done
-      - name: Run backend tests
-        working-directory: backend
-        run: mvn -B -ntp test
+      - name: Run backend tests with the local mock gateway
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bolpay-mock-venv"
+          "$RUNNER_TEMP/bolpay-mock-venv/bin/pip" install -r mock-cashfree/requirements.txt
+          (cd mock-cashfree && PORT=9000 "$RUNNER_TEMP/bolpay-mock-venv/bin/python" app.py) > "$RUNNER_TEMP/bolpay-mock.log" 2>&1 &
+          mock_pid=$!
+          trap 'kill "$mock_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9000/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:9000/health > /dev/null
+          cd backend
+          mvn -B -ntp test
 
   frontend:
     name: Frontend lint and build
