@@ -56,3 +56,8 @@ ml-service:
   api-key: ${ML_API_KEY:}
 fraud:
   rule-timeouts-15m: ${FRAUD_RULE_TIMEOUTS_15M:3}
+fraud-lab:
+  enabled: ${FRAUD_LAB_ENABLED:false}
+  control-key: ${MOCK_CONTROL_KEY:}
+bolpay:
+  shared-demo: ${BOLPAY_SHARED_DEMO:false}

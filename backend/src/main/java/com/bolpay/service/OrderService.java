@@ -26,6 +26,12 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Locale;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Service for order operations
@@ -40,6 +46,8 @@ public class OrderService {
     private final PaymentGateway paymentGateway;
     private final SimpMessagingTemplate messagingTemplate;
     private final FraudScoringService fraudScoringService;
+    @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private JdbcTemplate jdbc;
 
     @Value("${order.slow-after:60}")
     private int slowAfterSeconds;
@@ -58,8 +66,53 @@ public class OrderService {
     /**
      * Create a new payment order
      */
-    @Transactional
     public OrderDto createOrder(CreateOrderRequest request, String deviceFingerprint) {
+        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        var credential = PickupSecurity.issue();
+        Reservation reservation = transactions.execute(tx -> reserve(request, deviceFingerprint, credential));
+        PaymentGateway.PaymentResult paymentResult;
+        try {
+            paymentResult = paymentGateway.createPayment(reservation.orderCode(), reservation.amount(),
+                    reservation.upiId(), request.getCustomerPhone());
+        } catch (RuntimeException ex) {
+            transactions.executeWithoutResult(tx -> markGatewayFailed(reservation.orderCode()));
+            throw ex;
+        }
+        if (!paymentResult.success()) {
+            transactions.executeWithoutResult(tx -> markGatewayFailed(reservation.orderCode()));
+            throw new IllegalStateException("Gateway unavailable");
+        }
+        OrderDto result = transactions.execute(tx -> {
+            Order order = orderRepository.findByOrderCodeForUpdate(reservation.orderCode()).orElseThrow();
+            order.setPaymentSessionId(paymentResult.paymentSessionId());
+            order.setGatewayRef(paymentResult.gatewayRef());
+            orderRepository.save(order);
+            notifyVendorAfterCommit(order);
+            return mapToDto(order);
+        });
+        result.setCustomerKey(credential.customerKey());
+        return result;
+    }
+
+    private record Reservation(String orderCode, BigDecimal amount, String upiId) {}
+
+    public OrderDto recordCash(CreateOrderRequest request, Long vendorId) {
+        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        return transactions.execute(tx -> {
+            Vendor vendor = vendorRepository.findById(vendorId)
+                    .orElseThrow(() -> new IllegalArgumentException("Vendor not found"));
+            request.setVendorSlug(vendor.getSlug());
+            Reservation reservation = reserve(request, null, PickupSecurity.issue());
+            Order order = orderRepository.findByOrderCodeForUpdate(reservation.orderCode()).orElseThrow();
+            order.setStatus(Order.OrderStatus.CASH);
+            order.setServedAt(LocalDateTime.now());
+            orderRepository.save(order);
+            notifyVendorAfterCommit(order);
+            return mapToDto(order);
+        });
+    }
+
+    private Reservation reserve(CreateOrderRequest request, String deviceFingerprint, PickupSecurity.Credential credential) {
         // Get vendor by slug
         Vendor vendor = vendorRepository.findBySlugForUpdate(request.getVendorSlug())
                 .orElseThrow(() -> new IllegalArgumentException("Vendor not found"));
@@ -75,7 +128,22 @@ public class OrderService {
         }
 
         // Generate token (1 letter + 2-3 digits, unique per vendor among ACTIVE orders)
-        String token = allocateActiveToken(vendor.getId());
+        LocalDate tokenDate = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        Integer sequence = jdbc.queryForObject("""
+                INSERT INTO vendor_token_days(vendor_id, token_date, sequence_value) VALUES (?, ?, 1)
+                ON CONFLICT (vendor_id, token_date) DO UPDATE
+                SET sequence_value = vendor_token_days.sequence_value + 1 RETURNING sequence_value
+                """, Integer.class, vendor.getId(), java.sql.Date.valueOf(tokenDate));
+        if (sequence == null || sequence >= 36 * 36 * 36 * 36)
+            throw new IllegalStateException("Daily token capacity exhausted");
+        String token = "T" + String.format(Locale.ROOT, "%4s", Integer.toString(sequence, 36).toUpperCase(Locale.ROOT)).replace(' ', '0');
+        boolean menuOrder = request.getMenuQuantities() != null && !request.getMenuQuantities().isEmpty();
+        MenuPricing.Quote quote = menuOrder
+                ? MenuPricing.quote(MenuCatalog.read(vendor.getMenuItems()), request.getMenuQuantities()) : null;
+        BigDecimal amount = menuOrder ? quote.total() : request.getAmount();
+        if (amount == null || amount.compareTo(BigDecimal.ONE) < 0
+                || amount.compareTo(new BigDecimal("99999999.99")) > 0 || amount.stripTrailingZeros().scale() > 2)
+            throw new IllegalArgumentException("Invalid amount");
 
         // Hash device fingerprint and payer info
         String deviceFingerprintHash = hashString(deviceFingerprint);
@@ -90,8 +158,12 @@ public class OrderService {
                 .vendor(vendor)
                 .vendorId(vendor.getId())
                 .status(Order.OrderStatus.PENDING)
-                .amount(request.getAmount())
-                .items(request.getItems() == null ? List.of() : List.copyOf(request.getItems()))
+                .amount(amount)
+                .items(menuOrder ? quote.items() : request.getItems() == null ? List.of() : List.copyOf(request.getItems()))
+                .tokenDate(tokenDate)
+                .pickupCode(credential.code())
+                .customerKeyHash(credential.keyHash())
+                .customAmount(!menuOrder)
                 .orderCode(orderCode)
                 .token(token)
                 .createdAt(now)
@@ -101,22 +173,8 @@ public class OrderService {
                 .payerHash(payerHash)
                 .build();
 
-        order = orderRepository.saveAndFlush(order);
-
-        PaymentGateway.PaymentResult paymentResult = paymentGateway.createPayment(
-                orderCode, request.getAmount(), vendor.getUpiId(), request.getCustomerPhone());
-        if (!paymentResult.success()) {
-            throw new RuntimeException("Failed to create payment: " + paymentResult.errorMessage());
-        }
-        order.setPaymentSessionId(paymentResult.paymentSessionId());
-        order.setGatewayRef(paymentResult.gatewayRef());
-        order = orderRepository.save(order);
-
-        notifyVendorAfterCommit(order);
-
-        log.info("Created order for vendor={}, amount={}", vendor.getBusinessName(), request.getAmount());
-
-        return mapToDto(order);
+        orderRepository.saveAndFlush(order);
+        return new Reservation(orderCode, amount, vendor.getUpiId());
     }
 
     /**
@@ -129,19 +187,36 @@ public class OrderService {
                 .orElse(null);
     }
 
+    @Transactional(readOnly = true)
+    public String getCurrentStatus(String orderCode) {
+        return orderRepository.findStatusByOrderCode(orderCode).map(Enum::name).orElse("UNKNOWN");
+    }
+
+    @Transactional(readOnly = true)
+    public OrderDto getCustomerOrder(String orderCode, String customerKey) {
+        return orderRepository.findByOrderCode(orderCode).map(order -> {
+            OrderDto dto = mapToDto(order);
+            if (!PickupSecurity.matches(customerKey, order.getCustomerKeyHash())) dto.setPickupCode(null);
+            dto.setPaymentSessionId(null);
+            dto.setGatewayRef(null);
+            return dto;
+        }).orElse(null);
+    }
+
     @Transactional
-    public void serveOrder(String orderCode, Long vendorId) {
+    public void serveOrder(String orderCode, Long vendorId, String pickupCode) {
         Order order = orderRepository.findByOrderCodeForUpdate(orderCode)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
         if (!vendorId.equals(order.getVendorId())) throw new IllegalArgumentException("Order not found");
         if (order.getStatus() != Order.OrderStatus.PAID) {
             throw new IllegalStateException("Only confirmed payments can be served");
         }
-        if (order.getServedAt() == null) {
-            order.setServedAt(LocalDateTime.now());
-            orderRepository.save(order);
-            notifyVendorAfterCommit(order);
-        }
+        if (order.getServedAt() != null) throw new IllegalStateException("Order already served");
+        if (order.getPickupCode() != null && !PickupSecurity.codeMatches(pickupCode, order.getPickupCode()))
+            throw new IllegalArgumentException("Pickup code does not match");
+        order.setServedAt(LocalDateTime.now());
+        orderRepository.save(order);
+        notifyVendorAfterCommit(order);
     }
 
     /**
@@ -178,6 +253,8 @@ public class OrderService {
             log.info("Already paid order callback skipped");
             return;
         }
+        if (order.getStatus() == Order.OrderStatus.CASH || order.getStatus() == Order.OrderStatus.FLAGGED)
+            throw new IllegalStateException("Order cannot receive a verified payment");
 
         // Check if expired - mark as LATE_PAID instead of FLAGGED
         if (order.getStatus() == Order.OrderStatus.EXPIRED ||
@@ -355,6 +432,9 @@ public class OrderService {
                 .paidAt(order.getPaidAt())
                 .items(order.getItems())
                 .servedAt(order.getServedAt())
+                .pickupCode(order.getPickupCode())
+                .customAmount(order.isCustomAmount())
+                .tokenDate(order.getTokenDate())
                 .build();
     }
 

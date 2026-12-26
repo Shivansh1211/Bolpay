@@ -21,12 +21,16 @@ public class WebhookController {
     private final PaymentGateway paymentGateway;
     private final WebhookProcessingService processingService;
     private final ObjectMapper objectMapper;
+    @org.springframework.beans.factory.annotation.Value("${bolpay.shared-demo:false}")
+    private boolean sharedDemo;
 
     @PostMapping("/payment")
     public ResponseEntity<Map<String, String>> handlePaymentWebhook(
             @RequestBody String payload,
             @RequestHeader(value = "X-Webhook-Signature", required = false) String signature,
             @RequestHeader(value = "X-Webhook-Timestamp", required = false) String timestamp) {
+        // Shared simulations have no public checkout or legitimate incoming mock payments.
+        if (sharedDemo) return ResponseEntity.status(403).body(Map.of("error", "Shared demo webhooks are disabled"));
         long receivedAtEpochMs = System.currentTimeMillis();
         if (signature == null || timestamp == null || signature.isBlank() || timestamp.isBlank()) {
             return ResponseEntity.status(401).body(Map.of("error", "Missing signature or timestamp"));

@@ -17,6 +17,12 @@ import java.util.Optional;
 public interface OtpSessionRepository extends JpaRepository<OtpSession, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select s from OtpSession s where s.challengeId = :challenge and s.phoneNumber = :phone")
+    Optional<OtpSession> findChallengeForUpdate(
+            @org.springframework.data.repository.query.Param("challenge") String challenge,
+            @org.springframework.data.repository.query.Param("phone") String phone);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<OtpSession> findFirstByPhoneNumberAndUsedAtIsNullAndExpiresAtAfterOrderByCreatedAtDescIdDesc(
             String phoneNumber, LocalDateTime now);
 

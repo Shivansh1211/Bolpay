@@ -33,11 +33,33 @@ public class VendorBoardController {
     private final AuthService authService;
     private final ScanSessionService scanSessionService;
     private final FraudScoringService fraudScoringService;
+    @org.springframework.beans.factory.annotation.Value("${fraud-lab.enabled:false}")
+    private boolean labEnabled;
+
+    @PostMapping("/cash-orders")
+    public ResponseEntity<OrderDto> recordCash(@jakarta.validation.Valid @RequestBody com.bolpay.dto.CreateOrderRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(orderService.recordCash(request, authService.extractVendorIdFromAuthentication(authentication)));
+    }
+
+    @GetMapping("/activity")
+    public ResponseEntity<Map<String, Object>> activity(Authentication authentication) {
+        Long vendorId = authService.extractVendorIdFromAuthentication(authentication);
+        return ResponseEntity.ok(Map.of("scansLast10Minutes", scanSessionService.countRecentScans(
+                vendorId, LocalDateTime.now().minusMinutes(10))));
+    }
 
     @PostMapping("/orders/{orderCode}/serve")
-    public ResponseEntity<Void> serveOrder(@PathVariable String orderCode, Authentication authentication) {
-        orderService.serveOrder(orderCode, authService.extractVendorIdFromAuthentication(authentication));
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<?> serveOrder(@PathVariable String orderCode,
+            @RequestBody Map<String, String> body, Authentication authentication) {
+        try {
+            orderService.serveOrder(orderCode, authService.extractVendorIdFromAuthentication(authentication), body.get("pickupCode"));
+            return ResponseEntity.noContent().build();
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(409).body(Map.of("error", ex.getMessage()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+        }
     }
 
     /**
@@ -79,6 +101,16 @@ public class VendorBoardController {
         response.put("paidLast10Min", recentPaidOrders.size());
         response.put("paidOrders", recentPaidOrders);
         response.put("serviceQueue", serviceQueue);
+        response.put("labEnabled", labEnabled);
+        var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        var dayOrders = allOrders.stream().filter(o -> today.equals(o.getTokenDate())).toList();
+        response.put("daySummary", Map.of(
+                "verifiedCount", dayOrders.stream().filter(o -> "PAID".equals(o.getStatus())).count(),
+                "verifiedAmount", dayOrders.stream().filter(o -> "PAID".equals(o.getStatus()))
+                        .map(OrderDto::getAmount).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add),
+                "cashCount", dayOrders.stream().filter(o -> "CASH".equals(o.getStatus())).count(),
+                "cashAmount", dayOrders.stream().filter(o -> "CASH".equals(o.getStatus()))
+                        .map(OrderDto::getAmount).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)));
         response.put("waitingOrders", pendingOrders);
         response.put("allOrders", allOrders);
         response.put("unresolvedIncidents", unresolvedIncidents);

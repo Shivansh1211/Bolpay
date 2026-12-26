@@ -4,6 +4,7 @@ import com.bolpay.entity.Vendor;
 import com.bolpay.dto.PublicVendorDto;
 import com.bolpay.repository.VendorRepository;
 import com.bolpay.service.ScanSessionService;
+import com.bolpay.service.MenuCatalog;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -46,7 +47,8 @@ public class PublicController {
     @GetMapping("/vendors/{id}")
     public ResponseEntity<PublicVendorDto> getVendorById(@PathVariable Long id) {
         return vendorRepository.findById(id)
-                .map(v -> ResponseEntity.ok(new PublicVendorDto(v.getSlug(), v.getBusinessName(), v.getDescription(), v.getBannerUrl())))
+                .map(v -> ResponseEntity.ok(new PublicVendorDto(v.getSlug(), v.getBusinessName(), v.getDescription(),
+                        v.getBannerUrl(), MenuCatalog.read(v.getMenuItems()))))
                 .orElse(ResponseEntity.notFound().build());
     }
 }

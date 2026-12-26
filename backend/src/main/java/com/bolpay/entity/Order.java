@@ -9,6 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -47,6 +48,18 @@ public class Order {
 
     @Column(name = "token", nullable = false, length = 5)
     private String token; // 1 letter + 2-3 digits (e.g., "K72")
+
+    @Column(name = "token_date")
+    private LocalDate tokenDate;
+
+    @Column(name = "pickup_code", length = 6)
+    private String pickupCode;
+
+    @Column(name = "customer_key_hash", length = 64)
+    private String customerKeyHash;
+
+    @Column(name = "custom_amount", nullable = false)
+    private boolean customAmount;
 
     @Column(name = "payment_session_id", length = 100)
     private String paymentSessionId;
@@ -89,6 +102,7 @@ public class Order {
         PAID,
         EXPIRED,
         FLAGGED,
-        LATE_PAID // Payment received after expiry
+        LATE_PAID, // Payment received after expiry
+        CASH
     }
 }

@@ -21,12 +21,12 @@ class OtpConcurrencyIntegrationTest {
     @Test
     void concurrentVerificationConsumesCodeOnce() throws Exception {
         String phone = "90000" + String.format("%05d", ThreadLocalRandom.current().nextInt(100000));
-        String code = otpService.generateAndSendOtp(phone);
+        var challenge = otpService.issue(phone);
         CountDownLatch start = new CountDownLatch(1);
         var executor = Executors.newFixedThreadPool(2);
         try {
-            var first = executor.submit(() -> { start.await(); return otpService.verifyOtp(phone, code); });
-            var second = executor.submit(() -> { start.await(); return otpService.verifyOtp(phone, code); });
+            var first = executor.submit(() -> { start.await(); return otpService.verify(phone, challenge.challengeId(), challenge.code()); });
+            var second = executor.submit(() -> { start.await(); return otpService.verify(phone, challenge.challengeId(), challenge.code()); });
             start.countDown();
             int successes = (first.get(15, TimeUnit.SECONDS) ? 1 : 0)
                     + (second.get(15, TimeUnit.SECONDS) ? 1 : 0);

@@ -33,4 +33,8 @@ public class OrderDto {
     private LocalDateTime paidAt;
     private List<String> items;
     private LocalDateTime servedAt;
+    private String pickupCode;
+    private String customerKey;
+    private boolean customAmount;
+    private java.time.LocalDate tokenDate;
 }

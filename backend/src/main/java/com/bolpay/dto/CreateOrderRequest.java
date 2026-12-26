@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
  * DTO for creating a new order
@@ -25,7 +26,6 @@ public class CreateOrderRequest {
     @Pattern(regexp = "^[a-z0-9-]+$", message = "Vendor slug must contain only lowercase letters, numbers, and hyphens")
     private String vendorSlug;
 
-    @NotNull(message = "Amount is required")
     @DecimalMin(value = "1.00", message = "Amount must be at least 1.00")
     private BigDecimal amount;
 
@@ -37,4 +37,9 @@ public class CreateOrderRequest {
 
     @jakarta.validation.constraints.Size(max = 30)
     private List<@NotBlank @jakarta.validation.constraints.Size(max = 100) String> items;
+
+    @jakarta.validation.constraints.Size(max = 30)
+    private Map<String, Integer> menuQuantities;
+
+    private Boolean customAmount;
 }

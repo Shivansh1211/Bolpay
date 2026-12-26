@@ -70,8 +70,8 @@ class VendorInviteCodeTest {
     private ResponseEntity<String> attemptRegistration(String inviteCode) {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         String phone = "900000" + String.format("%04d", Math.floorMod(System.nanoTime(), 10_000));
-        String otp = otpService.generateAndSendOtp(phone);
-        AuthResponse proof = authService.verifyOtp(phone, otp);
+        var otp = otpService.issue(phone);
+        AuthResponse proof = authService.verifyOtp(phone, otp.challengeId(), otp.code());
 
         Map<String, String> profile = new HashMap<>();
         profile.put("phoneNumber", phone);

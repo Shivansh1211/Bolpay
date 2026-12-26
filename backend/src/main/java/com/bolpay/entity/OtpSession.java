@@ -30,6 +30,12 @@ public class OtpSession {
     @Column(name = "otp_code", nullable = false, length = 10)
     private String otpCode;
 
+    @Column(name = "challenge_id", length = 64)
+    private String challengeId;
+
+    @Column(name = "attempts", nullable = false)
+    private int attempts;
+
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 

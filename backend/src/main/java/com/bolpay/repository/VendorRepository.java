@@ -24,6 +24,10 @@ public interface VendorRepository extends JpaRepository<Vendor, Long> {
     @Query("select v from Vendor v where v.slug = :slug")
     Optional<Vendor> findBySlugForUpdate(@Param("slug") String slug);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from Vendor v where v.id = :id")
+    Optional<Vendor> findByIdForUpdate(@Param("id") Long id);
+
     boolean existsByPhoneNumber(String phoneNumber);
 
     boolean existsBySlug(String slug);

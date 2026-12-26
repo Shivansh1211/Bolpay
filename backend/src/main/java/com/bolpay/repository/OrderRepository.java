@@ -17,6 +17,8 @@ import java.util.Optional;
  */
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
+    @org.springframework.data.jpa.repository.Query("select o.status from Order o where o.orderCode = :code")
+    Optional<Order.OrderStatus> findStatusByOrderCode(@org.springframework.data.repository.query.Param("code") String code);
 
     Optional<Order> findByOrderCode(String orderCode);
 

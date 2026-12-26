@@ -1,3 +1,7 @@
 package com.bolpay.dto;
 
-public record PublicVendorDto(String slug, String businessName, String description, String bannerUrl) {}
+import com.bolpay.service.MenuPricing;
+import java.util.List;
+
+public record PublicVendorDto(String slug, String businessName, String description, String bannerUrl,
+                              List<MenuPricing.Item> menu) {}

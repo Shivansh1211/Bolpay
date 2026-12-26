@@ -23,4 +23,5 @@ public class VendorDto {
     private String bannerUrl;
     private String menuItems;
     private boolean isActive;
+    private String token;
 }

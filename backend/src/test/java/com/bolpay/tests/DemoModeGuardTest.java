@@ -11,6 +11,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DemoModeGuardTest {
     @Test
+    void localTestCannotRunInProductionOrSharedDemo() {
+        var production = new StandardEnvironment();
+        production.setActiveProfiles("local-test", "prod");
+        assertThrows(IllegalStateException.class, () -> new DemoModeGuard(production));
+        var shared = new StandardEnvironment();
+        shared.setActiveProfiles("local-test");
+        shared.getPropertySources().addFirst(new MapPropertySource("test", Map.of("bolpay.shared-demo", "true")));
+        assertThrows(IllegalStateException.class, () -> new DemoModeGuard(shared));
+    }
+
+    @Test
     void productionRejectsDemoOtp() {
         var env = new StandardEnvironment();
         env.setActiveProfiles("prod");

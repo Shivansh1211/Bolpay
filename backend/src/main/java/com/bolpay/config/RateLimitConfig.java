@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 
 /**
  * Rate limiting configuration using Bucket4j
@@ -21,6 +22,11 @@ import org.springframework.beans.factory.annotation.Value;
 public class RateLimitConfig implements HandlerInterceptor {
 
     private final Map<String, Bucket> ipBuckets = new ConcurrentHashMap<>();
+    private final boolean localTest;
+
+    public RateLimitConfig(Environment environment) {
+        this.localTest = environment.matchesProfiles("local-test");
+    }
 
     @Value("${security.trusted-proxies:}")
     private String trustedProxies;
@@ -50,11 +56,11 @@ public class RateLimitConfig implements HandlerInterceptor {
         Bucket bucket = null;
         
         if (path.contains("/auth/send-otp")) {
-            bucket = resolveBucket("otp:" + ip, OTP_LIMIT, OTP_DURATION);
+            bucket = resolveBucket("otp:" + ip, localTest ? 30 : OTP_LIMIT, OTP_DURATION);
         } else if (path.contains("/auth/verify-otp")) {
-            bucket = resolveBucket("otp-verify:" + ip, 20, Duration.ofHours(1));
+            bucket = resolveBucket("otp-verify:" + ip, localTest ? 100 : 20, Duration.ofHours(1));
         } else if (path.contains("/orders/create")) {
-            bucket = resolveBucket("order:" + ip, ORDER_LIMIT, ORDER_DURATION);
+            bucket = resolveBucket("order:" + ip, localTest ? 100 : ORDER_LIMIT, ORDER_DURATION);
         } else if (path.startsWith("/api/public/scan/")) {
             bucket = resolveBucket("scan:" + ip, SCAN_LIMIT, SCAN_DURATION);
         }

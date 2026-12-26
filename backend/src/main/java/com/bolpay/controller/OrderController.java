@@ -60,7 +60,7 @@ public class OrderController {
      */
     @GetMapping("/vendor")
     public ResponseEntity<List<OrderDto>> getVendorOrders(
-            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.core.Authentication authentication) {
+            org.springframework.security.core.Authentication authentication) {
         Long vendorId = authService.extractVendorIdFromAuthentication(authentication);
         List<OrderDto> orders = orderService.getOrdersByVendor(vendorId);
         return ResponseEntity.ok(orders);
@@ -71,8 +71,9 @@ public class OrderController {
      * GET /api/orders/{orderCode}/status
      */
     @GetMapping("/{orderCode}/status")
-    public ResponseEntity<Map<String, Object>> getOrderStatus(@PathVariable String orderCode) {
-        OrderDto order = orderService.getOrderByCode(orderCode);
+    public ResponseEntity<Map<String, Object>> getOrderStatus(@PathVariable String orderCode,
+            @RequestHeader(value = "X-Pickup-Key", required = false) String customerKey) {
+        OrderDto order = orderService.getCustomerOrder(orderCode, customerKey);
 
         if (order == null) {
             return ResponseEntity.notFound().build();
@@ -84,8 +85,12 @@ public class OrderController {
         response.put("status", order.getStatus());
         response.put("amount", order.getAmount());
         response.put("paidAt", order.getPaidAt());
+        response.put("servedAt", order.getServedAt());
+        response.put("items", order.getItems());
+        response.put("expiresAt", order.getExpiresAt());
+        if (order.getPickupCode() != null) response.put("pickupCode", order.getPickupCode());
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(response);
     }
 
     /**

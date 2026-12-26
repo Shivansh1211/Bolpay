@@ -133,15 +133,15 @@ public class AuthService {
     /**
      * Send OTP and return the OTP for demo purposes
      */
-    public String sendOtp(String phoneNumber) {
-        return otpService.generateAndSendOtp(phoneNumber);
+    public OtpService.Challenge sendOtp(String phoneNumber) {
+        return otpService.issue(phoneNumber);
     }
 
     /**
      * Verify OTP and return auth response with JWT token
      */
-    public AuthResponse verifyOtp(String phoneNumber, String otpCode) {
-        if (!otpService.verifyOtp(phoneNumber, otpCode)) {
+    public AuthResponse verifyOtp(String phoneNumber, String challengeId, String otpCode) {
+        if (!otpService.verify(phoneNumber, challengeId, otpCode)) {
             throw new IllegalArgumentException("Invalid OTP");
         }
 

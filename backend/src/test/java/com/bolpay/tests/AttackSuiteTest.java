@@ -352,8 +352,8 @@ public class AttackSuiteTest {
     @Test
     void duplicateRegistrationSlugReturnsActionableConflict() {
         String phone = fakePhoneNumber();
-        String code = authService.sendOtp(phone);
-        var proof = authService.verifyOtp(phone, code);
+        var code = authService.sendOtp(phone);
+        var proof = authService.verifyOtp(phone, code.challengeId(), code.code());
         Map<String, Object> body = Map.of("phoneNumber", phone, "upiId", "demo.new-vendor@examplebank",
                 "businessName", "Duplicate Link Test", "slug", testVendor.getSlug());
         HttpHeaders headers = new HttpHeaders();
@@ -393,9 +393,9 @@ public class AttackSuiteTest {
     @Test
     void publicVerifyOtpRouteAcceptsValidCodeWithoutAnExistingSessionToken() {
         String phone = fakePhoneNumber();
-        String code = authService.sendOtp(phone);
+        var code = authService.sendOtp(phone);
         ResponseEntity<Map> response = restTemplate.postForEntity("/api/auth/verify-otp",
-                Map.of("phoneNumber", phone, "otpCode", code), Map.class);
+                Map.of("phoneNumber", phone, "otpCode", code.code(), "challengeId", code.challengeId()), Map.class);
 
         assertEquals(200, response.getStatusCode().value());
         assertTrue(response.getBody().get("token") instanceof String);
@@ -405,7 +405,7 @@ public class AttackSuiteTest {
     void invalidOtpHasAnActionableResponse() {
         String phone = fakePhoneNumber();
         ResponseEntity<Map> response = restTemplate.postForEntity("/api/auth/verify-otp",
-                Map.of("phoneNumber", phone, "otpCode", "000000"), Map.class);
+                Map.of("phoneNumber", phone, "otpCode", "000000", "challengeId", "x".repeat(43)), Map.class);
 
         assertEquals(400, response.getStatusCode().value());
         assertEquals("OTP_INVALID", response.getBody().get("code"));
@@ -464,9 +464,12 @@ public class AttackSuiteTest {
 
         // Pay using the mock gateway's drop-webhook option: gateway state becomes PAID,
         // while BolPay receives no webhook.
-        Map<String, Object> dropped = restTemplate.postForObject("http://mock-cashfree:9000/webhook/send",
-                Map.of("order_id", order.getOrderCode(), "scenario", "drop", "order_status", "PAID",
-                        "order_amount", order.getAmount()), Map.class);
+        HttpHeaders control = new HttpHeaders();
+        control.set("X-Mock-Control-Key", "bolpay-local-control-only");
+        Map<String, Object> dropped = restTemplate.exchange("http://mock-cashfree:9000/webhook/send",
+                org.springframework.http.HttpMethod.POST, new HttpEntity<>(Map.of("order_id", order.getOrderCode(),
+                        "scenario", "drop", "order_status", "PAID", "order_amount", order.getAmount()), control),
+                Map.class).getBody();
         assertEquals("webhook dropped", dropped.get("status"));
         Order dbOrder = orderRepository.findByOrderCode(order.getOrderCode()).orElseThrow();
         assertEquals("PENDING", dbOrder.getStatus().name());
@@ -505,7 +508,7 @@ public class AttackSuiteTest {
             var tokens = new java.util.HashSet<String>();
             for (var future : futures) tokens.add(future.get(30, java.util.concurrent.TimeUnit.SECONDS).getToken());
             assertEquals(8, tokens.size());
-            assertTrue(tokens.stream().allMatch(t -> t.matches("[A-HJ-NP-Z][2-9]{2}")));
+            assertTrue(tokens.stream().allMatch(t -> t.matches("T[0-9A-Z]{4}")));
         } finally {
             pool.shutdownNow();
         }

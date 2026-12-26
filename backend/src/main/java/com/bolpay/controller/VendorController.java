@@ -5,6 +5,8 @@ import com.bolpay.dto.VendorDto;
 import com.bolpay.dto.PublicVendorDto;
 import com.bolpay.service.AuthService;
 import com.bolpay.service.VendorService;
+import com.bolpay.service.MenuCatalog;
+import com.bolpay.service.MenuPricing;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +58,7 @@ public class VendorController {
 
         try {
             VendorDto vendor = vendorService.registerVendor(request);
+            vendor.setToken(authService.generateToken(request.getPhoneNumber(), vendor.getId()));
             return ResponseEntity.ok(vendor);
         } catch (IllegalArgumentException ex) {
             if ("Phone number already registered".equals(ex.getMessage())) {
@@ -118,7 +121,14 @@ public class VendorController {
         }
         
         return ResponseEntity.ok(new PublicVendorDto(vendor.getSlug(), vendor.getBusinessName(),
-                vendor.getDescription(), vendor.getBannerUrl()));
+                vendor.getDescription(), vendor.getBannerUrl(), MenuCatalog.read(vendor.getMenuItems())));
+    }
+
+    @PutMapping("/menu")
+    public ResponseEntity<Void> updateMenu(@RequestBody java.util.List<MenuPricing.Item> items,
+            org.springframework.security.core.Authentication authentication) {
+        vendorService.updateMenu(authService.extractVendorIdFromAuthentication(authentication), items);
+        return ResponseEntity.noContent().build();
     }
 
     /**

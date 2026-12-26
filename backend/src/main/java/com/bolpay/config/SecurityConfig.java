@@ -76,6 +76,7 @@ public class SecurityConfig {
         configuration.setAllowedHeaders(Arrays.asList(
             "Authorization",
             "X-Invite-Code",
+            "X-Pickup-Key",
             "Content-Type",
             "X-Webhook-Signature",
             "X-Webhook-Timestamp",

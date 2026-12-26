@@ -41,10 +41,10 @@ public class AuthController {
         if (demoOtpEnabled && (registrationInviteCode == null || registrationInviteCode.isBlank())) {
             throw new IllegalStateException("DEMO_OTP requires INVITE_CODE to be configured");
         }
-        String otp = authService.sendOtp(request.getPhoneNumber());
+        var challenge = authService.sendOtp(request.getPhoneNumber());
         Map<String, String> response = demoOtpEnabled
-                ? Map.of("message", "OTP sent successfully", "otp", otp, "mode", "demo login")
-                : Map.of("message", "OTP sent successfully");
+                ? Map.of("message", "OTP sent successfully", "otp", challenge.code(), "challengeId", challenge.challengeId(), "mode", "demo login")
+                : Map.of("message", "OTP sent successfully", "challengeId", challenge.challengeId());
         return ResponseEntity.ok(response);
     }
 
@@ -55,7 +55,7 @@ public class AuthController {
     @PostMapping("/verify-otp")
     public ResponseEntity<?> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
         try {
-            AuthResponse authResponse = authService.verifyOtp(request.getPhoneNumber(), request.getOtpCode());
+            AuthResponse authResponse = authService.verifyOtp(request.getPhoneNumber(), request.getChallengeId(), request.getOtpCode());
             return ResponseEntity.ok(authResponse);
         } catch (OtpAttemptLimitException ex) {
             return ResponseEntity.status(429).body(Map.of(

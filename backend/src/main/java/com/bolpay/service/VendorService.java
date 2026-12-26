@@ -54,7 +54,7 @@ public class VendorService {
                 .slug(slug)
                 .description(Sanitizer.sanitize(request.getDescription(), 2000))
                 .bannerUrl(Sanitizer.sanitize(request.getBannerUrl(), 500))
-                .menuItems(request.getMenuItems()) // JSON string, validated separately
+                .menuItems(MenuCatalog.write(MenuCatalog.read(request.getMenuItems())))
                 .isActive(true)
                 .build();
 
@@ -104,13 +104,21 @@ public class VendorService {
             vendor.setBannerUrl(request.getBannerUrl());
         }
         if (request.getMenuItems() != null) {
-            vendor.setMenuItems(request.getMenuItems());
+            vendor.setMenuItems(MenuCatalog.write(MenuCatalog.read(request.getMenuItems())));
         }
 
         vendor = vendorRepository.save(vendor);
         log.info("Updated vendor: {}", vendor.getBusinessName());
 
         return mapToDto(vendor);
+    }
+
+    @Transactional
+    public void updateMenu(Long vendorId, java.util.List<MenuPricing.Item> items) {
+        Vendor vendor = vendorRepository.findByIdForUpdate(vendorId)
+                .orElseThrow(() -> new IllegalArgumentException("Vendor not found"));
+        vendor.setMenuItems(MenuCatalog.write(items));
+        vendorRepository.save(vendor);
     }
 
     /**
