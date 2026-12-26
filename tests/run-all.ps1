@@ -7,10 +7,17 @@ function Invoke-Checked {
 }
 
 function Wait-LocalBackend {
-    for ($attempt = 0; $attempt -lt 90; $attempt++) {
-        $health = docker exec bolpay-backend wget -q -O - -T 2 http://127.0.0.1:8080/health 2>$null
-        if ($LASTEXITCODE -eq 0 -and $health -match '"healthy"') { return }
-        Start-Sleep -Seconds 1
+    $previousPreference = $ErrorActionPreference
+    try {
+        # Windows PowerShell can promote native stderr to a terminating error.
+        $ErrorActionPreference = 'Continue'
+        for ($attempt = 0; $attempt -lt 90; $attempt++) {
+            $health = docker exec bolpay-backend wget -q -O - -T 2 http://127.0.0.1:8080/health 2>$null
+            if ($LASTEXITCODE -eq 0 -and $health -match '"healthy"') { return }
+            Start-Sleep -Seconds 1
+        }
+    } finally {
+        $ErrorActionPreference = $previousPreference
     }
     throw 'Backend did not become healthy.'
 }
