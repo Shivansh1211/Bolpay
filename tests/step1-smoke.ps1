@@ -64,7 +64,7 @@ function New-SmokeVendorAndOrder {
 
     $orderBody = @{ vendorSlug = $vendor.slug; amount = 60.00 } | ConvertTo-Json
     $order = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/orders/create" -ContentType 'application/json' -Body $orderBody
-    if (-not $order.token -or $order.token -notmatch '^T[0-9A-Z]{4}$') {
+    if (-not $order.token -or $order.token -notmatch '^[1-9][0-9]{3}$') {
         throw "Order returned an invalid token: '$($order.token)'"
     }
     if (-not $order.paymentSessionId) { throw 'Order returned no payment_session_id.' }

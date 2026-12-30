@@ -338,7 +338,7 @@ test('scan, pending, verified payment, and abandoned order lifecycle', async ({ 
   await customer.goto(`${frontendUrl}/o/${primaryOrder.orderCode}`);
   const statusToken = customer.getByTestId('customer-token');
   await expect(statusToken).toBeVisible();
-  const statusTokenIsShortQueueCode = await statusToken.evaluate((element) => /^T[0-9A-Z]{4}$/.test(element.textContent.trim()));
+  const statusTokenIsShortQueueCode = await statusToken.evaluate((element) => /^[1-9][0-9]{3}$/.test(element.textContent.trim()));
   expect(statusTokenIsShortQueueCode).toBe(true);
   await customer.screenshot({ path: path.join(screenshotDir, '09b-customer-order-id-and-token.png'), fullPage: true });
 

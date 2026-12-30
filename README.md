@@ -52,10 +52,35 @@ A first build needs internet access for base images and dependencies.
 ## Trust and limitations
 
 Menu totals come from the server. Custom amounts are labelled. Tokens are
-unique per vendor and Asia/Kolkata day. A random private pickup code is never
+four digits from 1000 to 9999 for new orders and unique per vendor and
+Asia/Kolkata day. The daily counter permits 9,000 orders per vendor. Older
+orders retain their original tokens. A random private pickup code is never
 spoken. Customer status requires a separate secret kept in the browser
 session. Payment and serving transitions use database locks. Late payments
 are marked for review, and dropped webhooks can be reconciled.
+
+## Hindi announcements
+
+The vendor board announces each token digit twice, followed by the amount.
+Item names remain visible on the card. Tap **Turn sound on** after opening
+the board on a phone. Replay uses the same sequential playback queue.
+Browser Hindi speech is used when reviewed recordings are unavailable.
+
+The planned local model is [AI4Bharat Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts),
+whose model card lists Apache 2.0. No generated recordings are currently
+included. The model may require accepting its Hugging Face access conditions.
+With PyTorch, Parler-TTS, Transformers and SoundFile installed locally,
+`python scripts/generate_hindi_samples.py` generates only five audition clips
+in `frontend/public/audio/hi/`. Review their pronunciation before producing
+the full library. No paid API is required.
+
+The audition filenames are `sample-4721-40.wav`, `sample-1000-1.wav`,
+`sample-5836-125.wav`, `sample-9064-499.wav` and `sample-9999-999.wav`.
+For general playback, the library uses `token.wav`, `digit-0.wav` through
+`digit-9.wav`, and `amount-1.wav` through `amount-999.wav`. Amount clips
+include “रुपये मिले”. Add reviewed filenames to
+`frontend/src/services/announcementClips.json` to enable them. Fractional
+amounts and legacy tokens use browser speech.
 
 The local Fraud Lab runs actual simulated requests against the selected
 vendor's order. It is disabled in production and shared-demo mode. For a

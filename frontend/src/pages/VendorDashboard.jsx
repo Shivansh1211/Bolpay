@@ -7,21 +7,9 @@ import { useAuth } from '../contexts/useAuth';
 import { connectWebSocket, disconnectWebSocket } from '../services/websocket';
 import api, { vendorAPI } from '../services/api';
 import { LanguageSelect, useTranslation } from '../i18n';
+import { enableSound, queueAnnouncement } from '../services/announcement';
 
-function announce(order, language) {
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-  const items = (order.items || []).join(', ');
-  const message = language === 'hi'
-    ? `टोकन ${order.token}। ${items}। ${order.amount} रुपये मिले।`
-    : `Token ${order.token}. ${items}. ₹${order.amount} received.`;
-  const speech = new SpeechSynthesisUtterance(message);
-  speech.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
-  speech.rate = 0.94;
-  speech.pitch = 1.04;
-  window.speechSynthesis.speak(speech);
-}
-
-function ServeCard({ order, language, t, refresh }) {
+function ServeCard({ order, t, refresh }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,7 +31,7 @@ function ServeCard({ order, language, t, refresh }) {
     <p className="my-2 text-xl font-bold">{(order.items || []).join(' · ') || t('customAmount')}</p>
     <p className="mb-3">{t('pickupCode')}: <strong className="text-xl">{order.pickupCode || '—'}</strong></p>
     <div className="flex flex-wrap gap-3">
-      <button type="button" className="secondary-action" onClick={() => announce(order, language)}><Volume2 size={16} />{t('replay')}</button>
+      <button type="button" className="secondary-action" onClick={() => queueAnnouncement(order)}><Volume2 size={16} />{t('replay')}</button>
     </div>
     <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={serve}>
       {order.pickupCode && <label className="flex-1">{t('customerCode')}
@@ -118,7 +106,7 @@ export default function VendorDashboard() {
   const [board, setBoard] = useState(null);
   const [live, setLive] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [voice, setVoice] = useState(() => localStorage.getItem('voiceAnnouncements') === 'true');
+  const [voice, setVoice] = useState(false);
   const [view, setView] = useState('board');
   const [activity, setActivity] = useState(null);
   const [query, setQuery] = useState('');
@@ -132,7 +120,7 @@ export default function VendorDashboard() {
       const current = new Set((data.serviceQueue || []).map(o => o.orderCode));
       if (seen.current && preferences.current.voice) {
         (data.serviceQueue || []).filter(o => !seen.current.has(o.orderCode))
-          .forEach(o => announce(o, preferences.current.language));
+          .forEach(o => queueAnnouncement(o));
       }
       seen.current = current;
       setBoard(data); setFailed(false);
@@ -199,8 +187,9 @@ export default function VendorDashboard() {
         <div className="workspace-breadcrumb"><span>{t('vendorBoard')}</span><span aria-hidden="true">/</span><strong>{t(view)}</strong></div>
         <div className="workspace-controls"><LanguageSelect language={language} setLanguage={setLanguage} />
           <button className="secondary-action voice-control" aria-pressed={voice} onClick={() => {
-            localStorage.setItem('voiceAnnouncements', String(!voice)); setVoice(!voice);
-          }}><Volume2 size={17} />{t('voiceShort')} {voice ? t('on') : t('off')}</button>
+            if (!voice) enableSound();
+            setVoice(!voice);
+          }}><Volume2 size={17} />{voice ? t('soundOn') : t('soundEnable')}</button>
           <button className="icon-button mobile-logout" aria-label={t('logout')} onClick={() => { logout(); navigate('/login'); }}><LogOut size={18} /></button>
         </div>
       </header>

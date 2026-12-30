@@ -84,6 +84,8 @@ class OrderRecoveryIntegrationTest {
             var results = new ArrayList<com.bolpay.dto.OrderDto>();
             for (var task : tasks) results.add(task.get(20, TimeUnit.SECONDS));
             assertEquals(12, results.stream().map(com.bolpay.dto.OrderDto::getToken).distinct().count());
+            assertTrue(results.stream().allMatch(order -> order.getToken().matches("[1-9][0-9]{3}")));
+            assertEquals(1, results.stream().map(com.bolpay.dto.OrderDto::getTokenDate).distinct().count());
             var order = results.get(0);
             orders.markOrderAsPaid(order.getOrderCode(), "ref");
             var start = new CountDownLatch(1);

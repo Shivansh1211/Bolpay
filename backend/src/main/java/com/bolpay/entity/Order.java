@@ -47,7 +47,7 @@ public class Order {
     private String orderCode;
 
     @Column(name = "token", nullable = false, length = 5)
-    private String token; // 1 letter + 2-3 digits (e.g., "K72")
+    private String token; // Four digits for new orders; older tokens remain readable.
 
     @Column(name = "token_date")
     private LocalDate tokenDate;

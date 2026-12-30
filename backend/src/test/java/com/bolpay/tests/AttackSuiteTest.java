@@ -514,7 +514,7 @@ public class AttackSuiteTest {
             var tokens = new java.util.HashSet<String>();
             for (var future : futures) tokens.add(future.get(30, java.util.concurrent.TimeUnit.SECONDS).getToken());
             assertEquals(8, tokens.size());
-            assertTrue(tokens.stream().allMatch(t -> t.matches("T[0-9A-Z]{4}")));
+            assertTrue(tokens.stream().allMatch(t -> t.matches("[1-9][0-9]{3}")));
         } finally {
             pool.shutdownNow();
         }

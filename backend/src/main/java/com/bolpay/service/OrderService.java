@@ -23,8 +23,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Locale;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -59,8 +57,6 @@ public class OrderService {
     private int escalateAfterSeconds;
 
     private static final int ORDER_CODE_LENGTH = 8;
-    private static final String TOKEN_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-    private static final String TOKEN_DIGITS = "23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /**
@@ -127,16 +123,15 @@ public class OrderService {
             orderCode = generateOrderCode();
         }
 
-        // Generate token (1 letter + 2-3 digits, unique per vendor among ACTIVE orders)
+        // The daily counter is incremented atomically in the order transaction.
         LocalDate tokenDate = LocalDate.now(ZoneId.of("Asia/Kolkata"));
         Integer sequence = jdbc.queryForObject("""
                 INSERT INTO vendor_token_days(vendor_id, token_date, sequence_value) VALUES (?, ?, 1)
                 ON CONFLICT (vendor_id, token_date) DO UPDATE
                 SET sequence_value = vendor_token_days.sequence_value + 1 RETURNING sequence_value
                 """, Integer.class, vendor.getId(), java.sql.Date.valueOf(tokenDate));
-        if (sequence == null || sequence >= 36 * 36 * 36 * 36)
-            throw new IllegalStateException("Daily token capacity exhausted");
-        String token = "T" + String.format(Locale.ROOT, "%4s", Integer.toString(sequence, 36).toUpperCase(Locale.ROOT)).replace(' ', '0');
+        if (sequence == null) throw new IllegalStateException("Daily token counter unavailable");
+        String token = DailyToken.fromSequence(sequence);
         boolean menuOrder = request.getMenuQuantities() != null && !request.getMenuQuantities().isEmpty();
         MenuPricing.Quote quote = menuOrder
                 ? MenuPricing.quote(MenuCatalog.read(vendor.getMenuItems()), request.getMenuQuantities()) : null;
@@ -356,40 +351,6 @@ public class OrderService {
             code.append(chars.charAt(RANDOM.nextInt(chars.length())));
         }
         return code.toString();
-    }
-
-    /**
-     * Generate token (1 letter + 2-3 digits, skip confusing chars like O/0 and I/1)
-     * Unique per vendor among ACTIVE orders
-     */
-    String allocateActiveToken(Long vendorId) {
-        String token = findAvailableToken(vendorId, 2);
-        if (token != null) return token;
-        token = findAvailableToken(vendorId, 3);
-        if (token != null) return token;
-        throw new IllegalStateException("Active order token capacity exhausted for vendor");
-    }
-
-    private String findAvailableToken(Long vendorId, int digitsCount) {
-        List<String> candidates = new ArrayList<>();
-        int combinations = (int) Math.pow(TOKEN_DIGITS.length(), digitsCount);
-        for (char letter : TOKEN_LETTERS.toCharArray()) {
-            for (int value = 0; value < combinations; value++) {
-                int remaining = value;
-                StringBuilder candidate = new StringBuilder().append(letter);
-                for (int position = 0; position < digitsCount; position++) {
-                    candidate.append(TOKEN_DIGITS.charAt(remaining % TOKEN_DIGITS.length()));
-                    remaining /= TOKEN_DIGITS.length();
-                }
-                candidates.add(candidate.toString());
-            }
-        }
-        Collections.shuffle(candidates, RANDOM);
-        for (String candidate : candidates) {
-            if (orderRepository.findByVendorIdAndTokenAndStatus(
-                    vendorId, candidate, Order.OrderStatus.PENDING).isEmpty()) return candidate;
-        }
-        return null;
     }
 
     /**
