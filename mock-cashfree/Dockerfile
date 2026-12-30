@@ -7,6 +7,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py .
+COPY templates ./templates
+COPY static ./static
 
 RUN addgroup --system --gid 10001 bolpay && adduser --system --uid 10001 --ingroup bolpay bolpay \
     && chown -R bolpay:bolpay /app

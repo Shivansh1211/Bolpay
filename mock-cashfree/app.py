@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, render_template_string
+from flask import Flask, request, jsonify, render_template, render_template_string
 import hmac
 import hashlib
 import base64
@@ -41,6 +41,11 @@ def require_admin(view):
 orders = {}
 webhook_queue = []
 
+@app.route('/')
+def checkout_preview():
+    """Standalone visual walkthrough. It never creates or updates an order."""
+    return render_template('checkout_preview.html')
+
 @app.route('/health', methods=['GET'])
 def health():
     return jsonify({'status': 'healthy'}), 200
@@ -51,7 +56,7 @@ CHECKOUT_HTML = """
 <html>
 <head>
     <title>BolPay Checkout</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { 
@@ -231,43 +236,36 @@ CHECKOUT_HTML = """
         .btn-abandon { background: #515b66; }
         @media (max-width: 560px) { .container { margin: 0 auto; min-height: 100vh; border-radius: 0; } .content { padding: 18px; } }
     </style>
+    <link rel="stylesheet" href="/static/checkout.css">
 </head>
 <body>
     <div class="container">
         <div id="checkout-screen" class="checkout-screen">
             <div class="header">
-                <h1>💳 BolPay Checkout</h1>
+                <h1>BolPay Checkout</h1>
                 <p>Local demo · no real payment is made</p>
                 <span class="badge">Simulated Money</span>
             </div>
             
             <div class="content">
                 <div class="payee-info">
-                    <p><span class="label">Payee</span><br><span class="value">Test Merchant</span></p>
+                    <p><span class="label">Payee</span><br><span class="value">{{ merchant_name|default('BolPay merchant') }}</span></p>
                     <p><span class="label">Order ID</span><br><span class="value">{{ order_id }}</span></p>
                     <p><span class="label">Amount</span><br><span class="amount-display" style="font-size: 32px; margin: 8px 0;">₹{{ amount }}</span></p>
                 </div>
                 
-                <h3 style="text-align: center; color: #333; margin-bottom: 16px; font-size: 16px;">Choose Payment App</h3>
+                <h3 class="checkout-method-title">Choose a demo payment method</h3>
                 <div class="upi-apps">
-                    <div class="upi-app" onclick="openConfirm('UPI app 1')">
-                        <div class="upi-app-icon">📱</div>
-                        <div class="upi-app-name">UPI app 1</div>
-                    </div>
-                    <div class="upi-app" onclick="openConfirm('UPI app 2')">
-                        <div class="upi-app-icon">�</div>
-                        <div class="upi-app-name">UPI app 2</div>
-                    </div>
-                    <div class="upi-app" onclick="openConfirm('UPI app 3')">
-                        <div class="upi-app-icon">�</div>
-                        <div class="upi-app-name">UPI app 3</div>
-                    </div>
-                    <div class="upi-app" onclick="openConfirm('UPI app 4')">
-                        <div class="upi-app-icon">🇮🇳</div>
-                        <div class="upi-app-name">UPI app 4</div>
-                    </div>
+                    <button type="button" class="upi-app" onclick="openConfirm('UPI simulation')">
+                        <span class="upi-app-icon" aria-hidden="true">↗</span>
+                        <span class="upi-app-name">UPI simulation</span>
+                    </button>
+                    <button type="button" class="upi-app" onclick="openConfirm('Wallet simulation')">
+                        <span class="upi-app-icon" aria-hidden="true">₹</span>
+                        <span class="upi-app-name">Wallet simulation</span>
+                    </button>
                 </div>
-                
+
                 <div class="demo-controls">
                     <h3 onclick="toggleDemoControls()">
                         Demo Controls ▼
@@ -298,7 +296,7 @@ CHECKOUT_HTML = """
                 </div>
                 
                 <div class="payee-info">
-                    <p><span class="label">Payee</span><br><span class="value">Test Merchant</span></p>
+                    <p><span class="label">Payee</span><br><span class="value">{{ merchant_name|default('BolPay merchant') }}</span></p>
                     <p><span class="label">Amount</span><br><span class="amount-display" style="font-size: 32px; margin: 8px 0;">₹{{ amount }}</span></p>
                 </div>
                 

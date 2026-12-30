@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BolPay · Checkout preview</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='checkout.css') }}">
+</head>
+<body class="preview">
+  <main class="checkout-card">
+    <header class="preview-header">
+      <div class="brand">
+        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#154c3d"/><path d="M12 10h10a7 7 0 0 1 0 14H12m0-14v20h11a6 6 0 0 0 0-12H12" fill="none" stroke="#c8f28a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><strong>BolPay</strong><span>Checkout</span></div>
+      </div>
+      <span class="demo-pill">Demo mode</span>
+    </header>
+    <section id="review" class="preview-content" aria-labelledby="review-title">
+      <p class="eyebrow">Order checkout</p>
+      <h1 id="review-title">Review payment</h1>
+      <p class="intro">Confirm the order details before continuing.</p>
+      <div class="order-summary">
+        <span class="caption">Sample merchant</span>
+        <strong>Chai Corner</strong>
+        <div class="summary-line"><span>Order reference</span><b>BP-DEMO-104</b></div>
+        <div class="summary-line"><span>Amount</span><b class="total">₹120.00</b></div>
+      </div>
+      <fieldset class="method-list">
+        <legend>Demo payment method</legend>
+        <label class="method"><span class="method-icon" aria-hidden="true">↗</span><span><b>UPI simulation</b><small>Preview a UPI checkout</small></span><input type="radio" name="method" value="UPI simulation" checked></label>
+        <label class="method"><span class="method-icon" aria-hidden="true">₹</span><span><b>Demo balance</b><small>Preview a wallet checkout</small></span><input type="radio" name="method" value="Demo balance"></label>
+      </fieldset>
+      <button class="primary" id="continue" type="button">Continue to review <span aria-hidden="true">→</span></button>
+    </section>
+    <section id="confirm" class="preview-content" hidden aria-labelledby="confirm-title">
+      <p class="eyebrow">Final review</p>
+      <h1 id="confirm-title">Confirm simulation</h1>
+      <p class="intro">No money will be moved and no order will be updated.</p>
+      <div class="order-summary"><span class="caption">Selected method</span><strong id="method-name"></strong><div class="summary-line"><span>Amount</span><b class="total">₹120.00</b></div></div>
+      <button class="primary" id="simulate" type="button">Simulate success</button>
+      <button class="secondary" id="back" type="button">Back</button>
+    </section>
+    <section id="result" class="preview-content" hidden aria-labelledby="result-title">
+      <div class="result-icon" aria-hidden="true">✓</div>
+      <p class="eyebrow">Demo result</p>
+      <h1 id="result-title">Simulation complete</h1>
+      <p class="intro">This was a visual walkthrough. No payment was made.</p>
+      <button class="primary" id="reset" type="button">Run demo again</button>
+    </section>
+    <footer class="preview-footer">BolPay preview · No real payment or account details required</footer>
+  </main>
+  <script>
+    const screens = ['review', 'confirm', 'result'];
+    function showScreen(name) {
+      screens.forEach(id => { document.getElementById(id).hidden = id !== name; });
+    }
+    document.getElementById('continue').addEventListener('click', () => {
+      document.getElementById('method-name').textContent = document.querySelector('input[name="method"]:checked').value;
+      showScreen('confirm');
+    });
+    document.getElementById('back').addEventListener('click', () => showScreen('review'));
+    document.getElementById('simulate').addEventListener('click', () => showScreen('result'));
+    document.getElementById('reset').addEventListener('click', () => showScreen('review'));
+  </script>
+</body>
+</html>
