@@ -4,13 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode.react';
 import { LanguageSelect, useTranslation } from '../i18n';
 import { vendorAPI } from '../services/api';
+import { buildVendorQrUrl } from '../services/vendorQrUrl.js';
 
 const VendorQRPage = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { language, setLanguage, t } = useTranslation();
   const [vendor, setVendor] = useState(null);
-  const [publicBaseUrl, setPublicBaseUrl] = useState('');
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
@@ -20,7 +20,6 @@ const VendorQRPage = () => {
       return;
     }
 
-    setPublicBaseUrl(import.meta.env.VITE_PUBLIC_BASE_URL || window.location.origin);
     const fetchVendor = async () => {
       try {
         const response = await vendorAPI.getProfile();
@@ -41,7 +40,7 @@ const VendorQRPage = () => {
     );
   }
 
-  const qrUrl = `${publicBaseUrl}/v/${vendor.slug}`;
+  const qrUrl = buildVendorQrUrl(window.location.origin, vendor.slug);
 
   return (
     <div className="app-shell min-h-screen">
