@@ -139,6 +139,29 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .summary-grid > div { background: #f1f6ef; border-radius: 13px; padding: 18px; }
 .summary-grid strong { font-size: 30px; letter-spacing: -.05em; }
 
+.quantity-value { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.quantity-control button:disabled { opacity: .45; cursor: not-allowed; }
+.cart-total, .order-detail-heading, .insights-heading, .sales-breakdown {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.cart-total { margin: 16px 0; padding: 14px; background: #e7f1e5; border-radius: 12px; }
+.cart-total strong { font-size: 22px; }
+.insights-layout { display: grid; gap: 16px; }
+.insights-heading { margin-bottom: 14px; }
+.sales-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.sales-metrics > div { background: #f1f6ef; border-radius: 12px; padding: 14px; display: grid; gap: 4px; }
+.sales-metrics span, .sales-breakdown { color: var(--muted); font-size: 14px; }
+.sales-metrics strong { font-size: clamp(19px, 3vw, 28px); overflow-wrap: anywhere; }
+.sales-breakdown { justify-content: flex-start; margin-top: 14px; }
+.sales-chart { display: flex; align-items: end; gap: clamp(2px, .6vw, 7px); height: 150px; margin-top: 20px; border-bottom: 1px solid var(--stroke); }
+.sales-bar-slot { flex: 1; min-width: 0; height: 100%; display: flex; align-items: end; }
+.sales-bar { width: 100%; background: #27765a; border-radius: 5px 5px 0 0; }
+.chart-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 5px; }
+.hour-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; margin-top: 10px; }
+.insights-list li, .order-detail { padding: 12px 0; border-bottom: 1px solid var(--stroke); }
+.insights-list li { display: flex; justify-content: space-between; gap: 12px; }
+.order-detail-heading { margin-bottom: 5px; }
+
 .auth-layout {
   width: min(100% - 48px, 1100px); margin: 0 auto; padding: clamp(32px, 6vw, 88px) 0;
   display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: clamp(24px, 5vw, 76px);

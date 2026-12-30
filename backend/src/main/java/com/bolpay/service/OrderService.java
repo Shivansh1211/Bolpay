@@ -391,12 +391,19 @@ public class OrderService {
                 .expiresAt(order.getExpiresAt())
                 .escalateAt(order.getEscalateAt())
                 .paidAt(order.getPaidAt())
+                .salesAt(salesInstant(order))
                 .items(order.getItems())
                 .servedAt(order.getServedAt())
                 .pickupCode(order.getPickupCode())
                 .customAmount(order.isCustomAmount())
                 .tokenDate(order.getTokenDate())
                 .build();
+    }
+
+    private java.time.Instant salesInstant(Order order) {
+        LocalDateTime time = order.getStatus() == Order.OrderStatus.PAID ? order.getPaidAt()
+                : order.getStatus() == Order.OrderStatus.CASH ? order.getServedAt() : null;
+        return time == null ? null : time.atZone(ZoneId.systemDefault()).toInstant();
     }
 
     private void notifyVendorAfterCommit(Order order) {

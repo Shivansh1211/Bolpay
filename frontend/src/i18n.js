@@ -2,6 +2,15 @@ import { createContext, createElement, useContext, useEffect, useState } from 'r
 
 const messages = {
   en: {
+    subtotal: 'Subtotal', selectedItems: '{count} items selected',
+    salesInsights: 'Sales insights', salesZone: 'Sales times are shown in India time (IST).',
+    salesDay: 'Sales day', recordedSales: 'Recorded sales', salesOrders: 'Orders',
+    averageOrder: 'Average order', peakHour: 'Busiest hour', hourlyOrders: 'Orders by hour',
+    hourlyHint: 'Number of paid and cash orders, by hour.', hourlyDetails: 'View hourly counts',
+    topProducts: 'Top products', noProductSales: 'No itemized sales for this day.',
+    dailyEarnings: 'Daily earnings', grossSalesNote: 'Gross recorded sales, including cash. Expenses are not deducted.',
+    noSales: 'No recorded sales yet.', paymentActivity: 'Payment activity',
+    payerReferenceNote: 'Orders are identified by token and order ID. Customer names are not collected.',
     workspace: 'Workspace', operations: 'Operations', tools: 'Tools', liveBoard: 'Live order board',
     boardIntro: 'Track verified payments and serve each order once.', live: 'Live updates',
     queueEmpty: 'Verified orders will appear here when customers pay.',
@@ -63,6 +72,15 @@ const messages = {
     inviteCodeError: 'This registration needs a valid invite code. Check it with the person who invited you and try again.',
   },
   hi: {
+    subtotal: 'उप-योग', selectedItems: '{count} आइटम चुने गए',
+    salesInsights: 'बिक्री की जानकारी', salesZone: 'समय भारतीय मानक समय (IST) में दिखाया गया है।',
+    salesDay: 'बिक्री का दिन', recordedSales: 'दर्ज बिक्री', salesOrders: 'ऑर्डर',
+    averageOrder: 'औसत ऑर्डर', peakHour: 'सबसे व्यस्त घंटा', hourlyOrders: 'हर घंटे के ऑर्डर',
+    hourlyHint: 'हर घंटे के भुगतान और नकद ऑर्डर की संख्या।', hourlyDetails: 'हर घंटे की संख्या देखें',
+    topProducts: 'सबसे ज़्यादा बिके आइटम', noProductSales: 'इस दिन के आइटम की बिक्री नहीं मिली।',
+    dailyEarnings: 'रोज़ की कमाई', grossSalesNote: 'नकद सहित कुल दर्ज बिक्री। इसमें खर्च नहीं घटाए गए हैं।',
+    noSales: 'अभी कोई बिक्री दर्ज नहीं है।', paymentActivity: 'भुगतान गतिविधि',
+    payerReferenceNote: 'ऑर्डर टोकन और ऑर्डर आईडी से पहचाने जाते हैं। ग्राहक का नाम दर्ज नहीं होता।',
     workspace: 'कार्यस्थल', operations: 'संचालन', tools: 'टूल', liveBoard: 'लाइव ऑर्डर बोर्ड',
     boardIntro: 'सत्यापित भुगतान देखें और हर ऑर्डर एक बार परोसें।', live: 'लाइव अपडेट',
     queueEmpty: 'भुगतान होने पर सत्यापित ऑर्डर यहाँ दिखेंगे।',

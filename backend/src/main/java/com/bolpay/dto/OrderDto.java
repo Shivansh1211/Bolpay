@@ -31,6 +31,7 @@ public class OrderDto {
     private LocalDateTime expiresAt;
     private LocalDateTime escalateAt;
     private LocalDateTime paidAt;
+    private java.time.Instant salesAt;
     private List<String> items;
     private LocalDateTime servedAt;
     private String pickupCode;

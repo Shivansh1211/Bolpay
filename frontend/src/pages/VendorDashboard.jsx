@@ -8,6 +8,23 @@ import { connectWebSocket, disconnectWebSocket } from '../services/websocket';
 import api, { vendorAPI } from '../services/api';
 import { LanguageSelect, useTranslation } from '../i18n';
 import { enableSound, queueAnnouncement } from '../services/announcement';
+import SalesInsights from '../components/SalesInsights';
+import { formatRupees } from '../services/salesAnalytics';
+
+function OrderDetails({ order, t }) {
+  const statusKey = { PAID: 'paid', CASH: 'cashOrder', PENDING: 'waiting',
+    EXPIRED: 'expired', LATE_PAID: 'latePayment' }[order.status];
+  return <article className="order-detail">
+    <div className="order-detail-heading"><strong>{t('token')} {order.token}</strong>
+      <strong>{formatRupees(Number(order.amount) || 0)}</strong></div>
+    <p>{(order.items || []).join(' · ') || t('customAmount')}</p>
+    <p className="muted-copy">{statusKey ? t(statusKey) : order.status} · {t('orderId')} {order.orderCode}</p>
+    {order.salesAt && !Number.isNaN(new Date(order.salesAt).getTime()) &&
+      <p className="muted-copy">{new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
+      }).format(new Date(order.salesAt))} IST</p>}
+  </article>;
+}
 
 function ServeCard({ order, t, refresh }) {
   const [code, setCode] = useState('');
@@ -243,16 +260,24 @@ export default function VendorDashboard() {
         </>}
         {view === 'menu' && <MenuEditor t={t} />}
         {view === 'cashOrder' && <CashForm {...{ user, t, refresh }} />}
-        {view === 'summary' && <section className="panel summary-grid">
-          <div><span className="field-label">{t('verifiedPayments')}</span><strong>₹{board?.daySummary?.verifiedAmount || 0}</strong><p>{board?.daySummary?.verifiedCount || 0}</p></div>
-          <div><span className="field-label">{t('cashOrder')}</span><strong>₹{board?.daySummary?.cashAmount || 0}</strong><p>{board?.daySummary?.cashCount || 0}</p></div>
-        </section>}
-        {view === 'activity' && <section className="panel">
-          <p>{t('recentScans')}: <span data-testid="scan-count">{activity?.scansLast10Minutes ?? '—'}</span></p></section>}
-        {view === 'history' && <section className="panel">
-          {(board?.allOrders || []).map(o => <p key={o.id} className={'history-order history-order--' + o.status.toLowerCase()} data-testid={'all-order-' + o.id}>
-            {o.token} · ₹{o.amount} · {o.status === 'EXPIRED' ? t('expired') : o.status === 'LATE_PAID' ? t('latePayment') : o.status}</p>)}
-        </section>}
+        {view === 'summary' && <SalesInsights orders={board?.allOrders || []} t={t} />}
+        {view === 'activity' && <div className="insights-layout">
+          <section className="panel"><h2 className="section-heading">{t('paymentActivity')}</h2>
+            <p className="muted-copy">{t('payerReferenceNote')}</p>
+            {(board?.allOrders || []).filter(o => ['PAID', 'CASH', 'LATE_PAID'].includes(o.status))
+              .slice(0, 30).map(o => <OrderDetails key={o.id} order={o} t={t} />)}
+            {!(board?.allOrders || []).some(o => ['PAID', 'CASH', 'LATE_PAID'].includes(o.status)) &&
+              <p className="muted-copy">{t('noSales')}</p>}
+          </section>
+          <section className="panel"><p>{t('recentScans')}: <span data-testid="scan-count">{activity?.scansLast10Minutes ?? '—'}</span></p></section>
+        </div>}
+        {view === 'history' && <div className="insights-layout">
+          <section className="panel"><h2 className="section-heading">{t('allOrders')}</h2>
+            {(board?.allOrders || []).map(o => <div key={o.id} data-testid={'all-order-' + o.id}>
+              <OrderDetails order={o} t={t} /></div>)}
+          </section>
+          <SalesInsights orders={board?.allOrders || []} history t={t} />
+        </div>}
       </main>
     </div>
   </div>;

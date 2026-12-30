@@ -28,6 +28,9 @@ const VendorPage = () => {
   const [creating, setCreating] = useState(false);
   const [orderStatus, setOrderStatus] = useState(null);
   const [timeLeft, setTimeLeft] = useState(0);
+  const menuItems = vendor?.menu || [];
+  const selectedCount = menuItems.reduce((sum, item) => sum + (quantities[item.id] || 0), 0);
+  const selectedTotal = menuItems.reduce((sum, item) => sum + Number(item.price) * (quantities[item.id] || 0), 0);
 
   useEffect(() => {
     const fetchVendor = async () => {
@@ -166,12 +169,13 @@ const VendorPage = () => {
                   <legend className="menu-legend"><UtensilsCrossed size={18} />{t('customerMenu')}</legend>
                   {!custom && vendor.menu.map(item => (
                     <div key={item.id} className="menu-item">
-                      <div><strong>{item.name}</strong><p>₹{item.price} {item.soldOut && ' · ' + t('soldOut')}</p></div>
+                      <div><strong>{item.name}</strong><p>₹{item.price} {item.soldOut && ' · ' + t('soldOut')}</p>
+                        {!!quantities[item.id] && <p>{t('subtotal')} ₹{(Number(item.price) * quantities[item.id]).toFixed(2)}</p>}</div>
                       <div className="quantity-control">
-                        <button type="button" disabled={item.soldOut}
+                        <button type="button" disabled={item.soldOut || !quantities[item.id]}
                           aria-label={t('removeQuantity', { item: item.name })} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.max(0, (q[item.id] || 0) - 1) }))}>−</button>
-                        <span>{quantities[item.id] || 0}</span>
-                        <button type="button" disabled={item.soldOut}
+                        <span aria-live="polite" className="quantity-value">{quantities[item.id] || 0}</span>
+                        <button type="button" disabled={item.soldOut || (quantities[item.id] || 0) >= 20}
                           aria-label={t('addQuantity', { item: item.name })} onClick={() => setQuantities(q => ({ ...q, [item.id]: Math.min(20, (q[item.id] || 0) + 1) }))}>+</button>
                       </div>
                     </div>
@@ -180,6 +184,10 @@ const VendorPage = () => {
                     onChange={e => setCustom(e.target.checked)} />{t('customAmount')}</label>
                 </fieldset>
               )}
+              {!custom && menuItems.length > 0 && <div className="cart-total" aria-live="polite">
+                <span>{t('selectedItems', { count: selectedCount })}</span>
+                <strong>₹{selectedTotal.toFixed(2)}</strong>
+              </div>}
               {(custom || (vendor.menu || []).length === 0) && <>
               <p className="field-label">{t('customAmount')}</p>
               <div className="mb-3">
@@ -205,7 +213,8 @@ const VendorPage = () => {
               </>}
               {(custom || !(vendor.menu || []).length) && <p className="mb-5 text-small text-text-secondary">{t('saveAmount')}</p>}
               {error === 'payment' && <p role="alert" className="mb-4 rounded-sm border-l-4 border-status-expired px-3 py-2">{t('paymentError')}</p>}
-              <Button type="submit" variant="primary" size="lg" disabled={creating} loading={creating} className="w-full">
+              <Button type="submit" variant="primary" size="lg"
+                disabled={creating || (!custom && menuItems.length > 0 && !selectedCount)} loading={creating} className="w-full">
                 {creating ? t('creatingOrder') : t('payNow')}
               </Button>
               <p className="secure-note"><ShieldCheck size={16} />{t('securePayment')}</p>
