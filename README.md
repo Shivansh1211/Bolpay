@@ -66,21 +66,21 @@ Item names remain visible on the card. Tap **Turn sound on** after opening
 the board on a phone. Replay uses the same sequential playback queue.
 Browser Hindi speech is used when reviewed recordings are unavailable.
 
-The planned local model is [AI4Bharat Indic Parler-TTS](https://huggingface.co/ai4bharat/indic-parler-tts),
-whose model card lists Apache 2.0. No generated recordings are currently
-included. The model may require accepting its Hugging Face access conditions.
-With PyTorch, Parler-TTS, Transformers and SoundFile installed locally,
-`python scripts/generate_hindi_samples.py` generates only five audition clips
-in `frontend/public/audio/hi/`. Review their pronunciation before producing
-the full library. No paid API is required.
+The recordings use the bundled Hindi `hf_alpha` voice from
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) at speed 0.8.
+The model card lists Apache 2.0 and credits CC BY training sources.
+No paid API or reference recording is required.
 
-The audition filenames are `sample-4721-40.wav`, `sample-1000-1.wav`,
-`sample-5836-125.wav`, `sample-9064-499.wav` and `sample-9999-999.wav`.
-For general playback, the library uses `token.wav`, `digit-0.wav` through
-`digit-9.wav`, and `amount-1.wav` through `amount-999.wav`. Amount clips
-include “रुपये मिले”. Add reviewed filenames to
-`frontend/src/services/announcementClips.json` to enable them. Fractional
-amounts and legacy tokens use browser speech.
+The library in `frontend/public/audio/hi/` contains `token.mp3`,
+`digit-0.mp3` through `digit-9.mp3`, and `amount-1.mp3` through
+`amount-999.mp3`. Amount clips include “रुपये मिले”. The manifest
+`frontend/src/services/announcementClips.json` enables the clips.
+Fractional amounts and legacy tokens use browser speech.
+
+To regenerate, install Python, eSpeak NG, `kokoro==0.9.4`, `numpy` and
+`lameenc`, then run
+`python scripts/generate_kokoro_hindi.py --output frontend/public/audio/hi --speed 0.8`.
+Existing files are skipped. Use an empty output directory to change the speed.
 
 The local Fraud Lab runs actual simulated requests against the selected
 vendor's order. It is disabled in production and shared-demo mode. For a

@@ -19,7 +19,7 @@ function speak(text) {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { resolve(); return; }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'hi-IN';
-    utterance.rate = 0.9;
+    utterance.rate = 0.8;
     utterance.onend = resolve;
     utterance.onerror = resolve;
     window.speechSynthesis.speak(utterance);

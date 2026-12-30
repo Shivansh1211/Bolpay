@@ -13,8 +13,8 @@ export function clipNames(order, availableClips = new Set()) {
   const token = String(order.token);
   const amount = Number(order.amount);
   if (!/^\d{4}$/.test(token) || !Number.isInteger(amount) || amount < 1 || amount > 999) return [];
-  const sample = `sample-${token}-${amount}.wav`;
+  const sample = `sample-${token}-${amount}.mp3`;
   if (availableClips.has(sample)) return [sample];
-  const digitClips = [...token].map(digit => `digit-${digit}.wav`);
-  return ['token.wav', ...digitClips, ...digitClips, `amount-${amount}.wav`];
+  const digitClips = [...token].map(digit => `digit-${digit}.mp3`);
+  return ['token.mp3', ...digitClips, ...digitClips, `amount-${amount}.mp3`];
 }
