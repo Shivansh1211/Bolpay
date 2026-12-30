@@ -5,9 +5,16 @@ import { announcementText, clipNames } from './announcementFormat';
 const availableClips = new Set(recordedClips);
 let pending = Promise.resolve();
 
-function playClip(name) {
+function prepareClip(name) {
+  const audio = new Audio(`${import.meta.env.BASE_URL}audio/hi/${name}`);
+  audio.preload = 'auto';
+  // The amount recordings were generated at 0.8x.
+  if (name.startsWith('amount-')) audio.playbackRate = 1.18;
+  return audio;
+}
+
+function playClip(audio) {
   return new Promise((resolve, reject) => {
-    const audio = new Audio(`${import.meta.env.BASE_URL}audio/hi/${name}`);
     audio.onended = resolve;
     audio.onerror = reject;
     audio.play().catch(reject);
@@ -19,7 +26,7 @@ function speak(text) {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { resolve(); return; }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'hi-IN';
-    utterance.rate = 0.8;
+    utterance.rate = 1;
     utterance.onend = resolve;
     utterance.onerror = resolve;
     window.speechSynthesis.speak(utterance);
@@ -31,7 +38,8 @@ export function queueAnnouncement(order) {
     const clips = clipNames(order, availableClips);
     if (clips.length && clips.every(name => availableClips.has(name))) {
       try {
-        for (const name of clips) await playClip(name);
+        const audioClips = clips.map(prepareClip);
+        for (const audio of audioClips) await playClip(audio);
         return;
       } catch {
         // Use a complete spoken announcement if a recording cannot play.

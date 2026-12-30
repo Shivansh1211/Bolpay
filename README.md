@@ -61,7 +61,8 @@ are marked for review, and dropped webhooks can be reconciled.
 
 ## Hindi announcements
 
-The vendor board announces each token digit twice, followed by the amount.
+The vendor board announces each token digit once, followed by the amount
+and a thank-you. For example, “टोकन शून्य शून्य एक शून्य से आठ सौ रुपये मिले। धन्यवाद।”
 Item names remain visible on the card. Tap **Turn sound on** after opening
 the board on a phone. Replay uses the same sequential playback queue.
 Browser Hindi speech is used when reviewed recordings are unavailable.
@@ -81,6 +82,9 @@ To regenerate, install Python, eSpeak NG, `kokoro==0.9.4`, `numpy` and
 `lameenc`, then run
 `python scripts/generate_kokoro_hindi.py --output frontend/public/audio/hi --speed 0.8`.
 Existing files are skipped. Use an empty output directory to change the speed.
+The shorter token and thank-you clips are generated with
+`python scripts/generate_kokoro_compact.py --output frontend/public/audio/hi`.
+Amount clips play at 1.18x to reduce the original slow pacing.
 
 The local Fraud Lab runs actual simulated requests against the selected
 vendor's order. It is disabled in production and shared-demo mode. For a
