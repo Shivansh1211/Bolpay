@@ -35,6 +35,10 @@ export const vendorAPI = {
   getBySlug: (slug) => api.get(`/api/vendor/public/vendor/${slug}`),
 };
 
+export const publicAPI = {
+  recordScan: (slug, deviceId) => api.post(`/api/public/scan/${encodeURIComponent(slug)}`, { deviceId }),
+};
+
 export const orderAPI = {
   create: (data) => api.post('/api/orders/create', data),
   getByCode: (orderCode) => api.get(`/api/orders/${orderCode}`),

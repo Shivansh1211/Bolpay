@@ -152,6 +152,16 @@ export default function VendorDashboard() {
     try { setQuick((await api.get(`/api/vendor/orders/check/${encodeURIComponent(query.trim())}`)).data); }
     catch { setQuick({ found: false }); }
   };
+  useEffect(() => {
+    if (view !== 'activity') return undefined;
+    let active = true;
+    const refreshActivity = () => api.get('/api/vendor/activity')
+      .then(r => { if (active) setActivity(r.data); })
+      .catch(() => { if (active) setActivity(null); });
+    refreshActivity();
+    const timer = setInterval(refreshActivity, 10000);
+    return () => { active = false; clearInterval(timer); };
+  }, [view]);
   if (loading || !user) return <main role="status">{t('loading')}</main>;
   const tabs = [
     ['board', LayoutGrid], ['menu', UtensilsCrossed], ['cashOrder', Banknote],
@@ -159,7 +169,6 @@ export default function VendorDashboard() {
   ];
   const selectView = tab => {
     setView(tab);
-    if (tab === 'activity') api.get('/api/vendor/activity').then(r => setActivity(r.data)).catch(() => setActivity(null));
   };
   const served = (board?.allOrders || []).filter(o => o.servedAt && o.status === 'PAID'
     && o.tokenDate === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));

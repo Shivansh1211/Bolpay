@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Store, UtensilsCrossed, ShieldCheck } from 'lucide-react';
-import { vendorAPI, orderAPI } from '../services/api';
+import { vendorAPI, orderAPI, publicAPI } from '../services/api';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import { LanguageSelect, useTranslation } from '../i18n';
@@ -49,11 +49,7 @@ const VendorPage = () => {
 
     const trackScan = async () => {
       try {
-        await fetch(`/api/public/scan/${slug}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ deviceId }),
-        });
+        await publicAPI.recordScan(slug, deviceId);
       } catch {
         // Scan metrics are best-effort and must not block payment.
       }
@@ -68,11 +64,7 @@ const VendorPage = () => {
 
     const pollStatus = async () => {
       try {
-        const response = await fetch(`/api/orders/${order.orderCode}/status`, {
-          headers: { 'X-Pickup-Key': order.customerKey || '' }
-        });
-        if (!response.ok) return false;
-        const data = await response.json();
+        const { data } = await orderAPI.getStatus(order.orderCode);
         setOrderStatus(data);
         if (data.expiresAt) {
           setTimeLeft(Math.max(0, Math.floor((new Date(data.expiresAt) - Date.now()) / 1000)));
